@@ -1,0 +1,565 @@
+/*
+ * Design tokens.
+ *
+ * Direction: Hayat Beauty's own colour, used the way a serious brand uses it —
+ * flat, once per screen, on the thing that matters. The shop's magenta
+ * (#F400A1) carries every primary action, the mark, the active item, the fill
+ * of a meter. Everything else is neutral: near-black ink, true greys, white.
+ * No gradients anywhere; no second hue competing with the pink.
+ *
+ * Everything a component needs comes from here. A raw hex, a magic padding or
+ * a one-off duration in a component is a bug: it is how an interface drifts
+ * apart one screen at a time.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Glass ------------------------------------------------------------
+   * One material for everything that floats over content: bars, rails,
+   * drawers, dialogs, menus. A translucent fill, a real blur with a little
+   * extra saturation so what is behind reads as colour rather than fog, a
+   * hairline edge, and a one-pixel highlight along the top that is the
+   * difference between glass and a grey wash. */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-line: rgba(255, 255, 255, 0.7);
+  --glass-edge: rgba(11, 11, 13, 0.08);
+  --glass-shadow: 0 1px 2px rgba(11, 11, 13, 0.04), 0 14px 40px rgba(11, 11, 13, 0.08);
+  --glass-blur: 24px;
+  --glass-saturate: 1.7;
+  /* The build's CSS compiler drops backdrop-filter when its functions take
+   * var() arguments, so every glass rule carries the literal and this token
+   * is the single knob applied on top (see the end of this file). */
+  --glass-filter: blur(24px) saturate(1.7);
+
+  /* The faint wash behind everything: two soft pools of the brand pink at
+   * the corners, a few percent strong. Glass has to have something to blur,
+   * and a perfectly flat page gives it nothing. */
+  --wash: rgba(244, 0, 161, 0.055);
+  --wash-2: rgba(244, 0, 161, 0.03);
+
+  /* ---- Surface and text ------------------------------------------------- */
+  --bg: #f7f7f8;
+  --bg-veil: #fbfbfc;
+  --surface: #ffffff;
+  --surface-2: #f2f2f4;
+  --surface-3: #e8e8ec;
+  --surface-user: #fdeef8;
+
+  --text: #0b0b0d;
+  --text-muted: #5c5c66;
+  --text-faint: #8c8c96;
+
+  --border: #e6e6ea;
+  --border-strong: #d2d2d9;
+
+  /* The brand pink, flat. White text on it is fine at button size; for small
+   * link text the accent below is the same pink darkened until it passes. */
+  --brand: #f400a1;
+  --brand-hover: #dc0091;
+  --brand-text: #ffffff;
+
+  --accent: #d1008a;
+  --accent-hover: #b8007a;
+  --accent-soft: rgba(244, 0, 161, 0.08);
+  --accent-text: #ffffff;
+
+  /* Older names, kept so nothing breaks; all resolve to the one pink. */
+  --magenta: #f400a1;
+  --magenta-soft: rgba(244, 0, 161, 0.1);
+  --violet: #d1008a;
+  --lilac: #ff79cf;
+  --lilac-soft: rgba(244, 0, 161, 0.12);
+  --beam: #f400a1;
+  --beam-soft: rgba(244, 0, 161, 0.1);
+  --chrome: linear-gradient(135deg, #fafafc 0%, #d4d5dd 38%, #ffffff 55%, #bfc0cb 100%);
+
+  --ok: #0f8a5f;
+  --ok-soft: rgba(15, 138, 95, 0.1);
+  --danger: #d1293d;
+  --danger-soft: rgba(209, 41, 61, 0.08);
+  --warn: #c2660a;
+  --warn-soft: rgba(194, 102, 10, 0.1);
+
+  /* Chart series: the pink first, then ink and greys. A chart with five hues
+   * is a chart nobody can read the legend of. */
+  --chart-1: #f400a1;
+  --chart-2: #0b0b0d;
+  --chart-3: #ff8ad4;
+  --chart-4: #8c8c96;
+  --chart-5: #d2d2d9;
+  --chart-grid: #ececf0;
+
+  /* ---- Spacing --------------------------------------------------------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* ---- Type ------------------------------------------------------------- */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  --weight-light: 300;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* The shop's own corners: generous on surfaces, pills on controls. */
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 8px;
+  --radius-pill: 999px;
+
+  --column: 46rem;
+  --admin-column: 78rem;
+  --rail: 15.5rem;
+
+  --shadow-xs: 0 1px 2px rgba(11, 11, 13, 0.05);
+  --shadow-sm: 0 1px 2px rgba(11, 11, 13, 0.05), 0 4px 12px rgba(11, 11, 13, 0.05);
+  --shadow-md: 0 2px 4px rgba(11, 11, 13, 0.04), 0 12px 32px rgba(11, 11, 13, 0.08);
+  --shadow-lg: 0 4px 8px rgba(11, 11, 13, 0.05), 0 28px 64px rgba(11, 11, 13, 0.12);
+  --glow: 0 10px 30px rgba(244, 0, 161, 0.2);
+
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --fast: 0.16s;
+  --normal: 0.26s;
+  --slow: 0.44s;
+
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0b0d;
+    --bg-veil: #101013;
+    --surface: #151518;
+    --surface-2: #1c1c21;
+    --surface-3: #26262d;
+    --surface-user: #2c1424;
+
+    --text: #f4f4f6;
+    --text-muted: #b0b0ba;
+    --text-faint: #86868f;
+
+    --border: #252529;
+    --border-strong: #37373f;
+
+    --brand: #f400a1;
+    --brand-hover: #ff2bb2;
+    --brand-text: #ffffff;
+
+    --accent: #ff5ec4;
+    --accent-hover: #ff7fd0;
+    --accent-soft: rgba(255, 94, 196, 0.16);
+    --accent-text: #14090f;
+
+    --magenta: #ff3db8;
+    --magenta-soft: rgba(255, 61, 184, 0.16);
+    --violet: #ff5ec4;
+    --lilac: #ff9ad9;
+    --lilac-soft: rgba(255, 94, 196, 0.18);
+    --beam: #f400a1;
+    --beam-soft: rgba(244, 0, 161, 0.22);
+    --chrome: linear-gradient(135deg, #e6e6ec 0%, #9a9ba6 38%, #f2f2f6 55%, #85869a 100%);
+
+    --ok: #34d399;
+    --ok-soft: rgba(52, 211, 153, 0.14);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.14);
+
+    --chart-1: #ff3db8;
+    --chart-2: #f4f4f6;
+    --chart-3: #ff9ad9;
+    --chart-4: #86868f;
+    --chart-5: #37373f;
+    --chart-grid: #222227;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.45), 0 28px 64px rgba(0, 0, 0, 0.55);
+    --glow: 0 10px 30px rgba(244, 0, 161, 0.3);
+
+    --glass-bg: rgba(22, 22, 26, 0.68);
+    --glass-bg-strong: rgba(22, 22, 26, 0.84);
+    --glass-line: rgba(255, 255, 255, 0.09);
+    --glass-edge: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
+    --wash: rgba(244, 0, 161, 0.1);
+    --wash-2: rgba(244, 0, 161, 0.05);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0d;
+  --bg-veil: #101013;
+  --surface: #151518;
+  --surface-2: #1c1c21;
+  --surface-3: #26262d;
+  --surface-user: #2c1424;
+  --text: #f4f4f6;
+  --text-muted: #b0b0ba;
+  --text-faint: #86868f;
+  --border: #252529;
+  --border-strong: #37373f;
+  --brand: #f400a1;
+  --brand-hover: #ff2bb2;
+  --brand-text: #ffffff;
+  --accent: #ff5ec4;
+  --accent-hover: #ff7fd0;
+  --accent-soft: rgba(255, 94, 196, 0.16);
+  --accent-text: #14090f;
+  --magenta: #ff3db8;
+  --magenta-soft: rgba(255, 61, 184, 0.16);
+  --violet: #ff5ec4;
+  --lilac: #ff9ad9;
+  --lilac-soft: rgba(255, 94, 196, 0.18);
+  --beam: #f400a1;
+  --beam-soft: rgba(244, 0, 161, 0.22);
+  --chrome: linear-gradient(135deg, #e6e6ec 0%, #9a9ba6 38%, #f2f2f6 55%, #85869a 100%);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --chart-1: #ff3db8;
+  --chart-2: #f4f4f6;
+  --chart-3: #ff9ad9;
+  --chart-4: #86868f;
+  --chart-5: #37373f;
+  --chart-grid: #222227;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.45), 0 28px 64px rgba(0, 0, 0, 0.55);
+  --glow: 0 10px 30px rgba(244, 0, 161, 0.3);
+
+  --glass-bg: rgba(22, 22, 26, 0.68);
+  --glass-bg-strong: rgba(22, 22, 26, 0.84);
+  --glass-line: rgba(255, 255, 255, 0.09);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
+  --wash: rgba(244, 0, 161, 0.1);
+  --wash-2: rgba(244, 0, 161, 0.05);
+}
+
+/* Glass falls back to a solid surface where it cannot be drawn, or where the
+ * person asked for less transparency. Same tokens, so no rule elsewhere has
+ * to know. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-bg: var(--surface);
+    --glass-bg-strong: var(--surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--surface);
+    --glass-bg-strong: var(--surface);
+    --glass-blur: 0px;
+    --glass-saturate: 1;
+    --glass-filter: none;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+/* The wash. Fixed and behind everything, so it never scrolls and never
+ * repaints; painted on the body's pseudo-element so no page has to know. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 44% at 88% -6%, var(--wash) 0%, transparent 64%),
+    radial-gradient(46% 40% at -6% 104%, var(--wash-2) 0%, transparent 62%);
+}
+
+/* The theme switch cross-fades through the View Transitions API; this is
+ * only its timing. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--ease);
+}
+
+/* Fallback for browsers without View Transitions: colours ease for the
+ * moment the class is on, then transitions go back to the components. */
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition:
+    background-color 0.35s var(--ease),
+    color 0.35s var(--ease),
+    border-color 0.35s var(--ease),
+    fill 0.35s var(--ease),
+    stroke 0.35s var(--ease) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure {
+  margin: 0;
+}
+
+/* Headings carry the identity: the shop's own geometric sans, set tight. */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.015em;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+/* One focus treatment everywhere. Never removed: keyboard users navigate by
+ * it, and it is the difference between usable and unusable. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Prices and counts line up in columns only if the digits are the same width. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* The display face for numbers that are the point of a screen. */
+.display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Section labels: the back-of-the-bottle voice — small, wide, uppercase, and
+ * one of the very few places tracking goes positive. */
+.label,
+.eyebrow {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+::selection {
+  background: rgba(244, 0, 161, 0.22);
+  color: var(--text);
+}
+
+:root {
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+  accent-color: var(--brand);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid var(--bg);
+  border-radius: 99px;
+}
+
+input,
+textarea {
+  caret-color: var(--brand);
+}
+
+/* ---- Motion -------------------------------------------------------------
+ * Two authored moments shared by every surface: a page arriving, and a
+ * list's rows arriving one after another. Everything else is a state change
+ * with a duration.
+ */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-in {
+  animation: page-in var(--slow) var(--ease) both;
+}
+
+.stagger > * {
+  animation: page-in var(--slow) var(--ease) both;
+}
+
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(7) { animation-delay: 240ms; }
+.stagger > *:nth-child(8) { animation-delay: 280ms; }
+.stagger > *:nth-child(n + 9) { animation-delay: 320ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Glass, the one knob ---------------------------------------------------
+ * Every floating surface gets the token on top of its own literal, so tuning
+ * the blur or switching it off for reduced transparency happens here. The
+ * html prefix outranks the per-file rules whatever the import order. */
+html .lp-nav,
+html .topbar,
+html .sidebar,
+html .auth-card,
+html .tr-top,
+html .tr-tabbar,
+html .compat-hits,
+html .admin-nav,
+html .admin-topbar,
+html .dialog,
+html .select-list {
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html .lp-nav,
+  html .topbar,
+  html .sidebar,
+  html .auth-card,
+  html .tr-top,
+  html .tr-tabbar,
+  html .compat-hits,
+  html .admin-nav,
+  html .admin-topbar,
+  html .dialog,
+  html .select-list {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---- Loading, between shells ---------------------------------------------- */
+.page-loading {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}

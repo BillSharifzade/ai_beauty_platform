@@ -1,0 +1,641 @@
+/*
+ * The analytics surfaces: overview, order queue, markdowns, demand, reports.
+ *
+ * Operate, not persuade. Everything here is read by someone deciding whether
+ * to agree with an agent that spends money, so the work goes into scanability:
+ * numbers that line up, state that reads as shape before colour, and one
+ * accent doing one job.
+ *
+ * No charts. Nothing on these screens is a time series — they are counts, one
+ * ratio, and tables — and a sparkline over a count is the shape of analysis
+ * without any of it. The one graphical element is the budget meter, which
+ * encodes a real proportion, and it is where the beam lives on this page.
+ */
+
+.an {
+  max-width: var(--admin-column);
+  min-width: 0;
+  display: grid;
+  gap: var(--space-8);
+}
+
+/* Grid children default to `min-width: auto`, which lets a long line of text
+ * or a wide table set the page's width. Nothing here may do that. */
+.an > * {
+  min-width: 0;
+}
+
+.an-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.an-head-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.an-h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.an-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.an-muted { color: var(--text-muted); font-size: var(--text-sm); }
+.an-loading { color: var(--text-muted); }
+.an-foot { color: var(--text-faint); font-size: var(--text-sm); }
+
+.an-note {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.an-link {
+  display: inline-block;
+  margin-top: var(--space-2);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.an-link:hover { text-decoration: underline; }
+
+/* ---- Mode ---------------------------------------------------------------
+ * The autopilot's state is the first thing on the page and the only thing
+ * that changes what every number below means. Shape and colour together: a
+ * dot plus words, never a colour alone. */
+.an-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  text-align: left;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.an-mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.an-mode--shadow { color: var(--text-muted); }
+.an-mode--live   { color: var(--ok);     border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.an-mode--paused { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+
+/* The markdown agent's own three states. 'active' is green like 'live' and for
+ * the same reason: it is the state in which the outside world can see what the
+ * agent decided. 'off' is quiet — it is not a fault, it is a choice. */
+.an-mode--active { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.an-mode--off    { color: var(--text-muted); }
+
+/* ---- Mode switch --------------------------------------------------------
+ * The one control in the panel that changes what a buyer is charged, so it
+ * gets a panel of its own and a sentence under it saying what the current
+ * setting means outside this screen. */
+.an-switch {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.an-switch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.an-switch-note {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: var(--leading-relaxed);
+}
+
+/* ---- Budget meter ------------------------------------------------------- */
+.an-budget {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.an-budget-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.an-budget-num {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-budget-foot { font-size: var(--text-sm); color: var(--text-muted); }
+
+.an-meter {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.an-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--beam);
+  transition: width var(--slow) var(--ease);
+}
+
+/* Status colour, reserved. Not "the accent but redder" — a distinct hue that
+ * means one thing on every screen. */
+.an-meter-fill--high { background: var(--warn); }
+
+/* ---- Tiles --------------------------------------------------------------
+ * A number, what it counts, and what it means. The third line is the one
+ * usually missing: "1430" is not information until it says what a person is
+ * meant to do about it. */
+/* `min(13rem, 100%)` rather than a bare 13rem: on a phone a track that
+ * cannot shrink below 13rem pushes the grid past the viewport, and the page
+ * scrolls sideways — the one thing a page must never do. */
+.an-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.an-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface);
+}
+
+.an-tile-value {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-light, 300);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-tile-of {
+  font-size: var(--text-base);
+  font-weight: var(--weight-normal);
+  color: var(--text-faint);
+  letter-spacing: 0;
+}
+
+.an-tile-label {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.an-tile-hint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: var(--leading-normal);
+}
+
+/* ---- Alerts -------------------------------------------------------------
+ * Only what is actionable earns a row. A panel that also lists what is fine
+ * teaches its reader to skim, and then the one row that mattered is skimmed
+ * too. */
+.an-alerts { display: grid; gap: var(--space-3); }
+
+.an-alert {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.an-alert h3 { font-size: var(--text-md); margin-bottom: var(--space-1); }
+.an-alert p { font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-relaxed); }
+
+.an-alert-icon {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.an-alert-icon svg { width: 18px; height: 18px; }
+
+.an-alert--serious .an-alert-icon { color: var(--danger); background: var(--danger-soft); }
+.an-alert--warning .an-alert-icon { color: var(--warn); background: var(--warn-soft); }
+.an-alert--ok .an-alert-icon      { color: var(--ok); background: var(--ok-soft); }
+
+/* ---- Tables ------------------------------------------------------------- */
+.an-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.an-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.an-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.an-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  vertical-align: baseline;
+}
+
+.an-table tr:last-child td { border-bottom: none; }
+.an-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.an-table--compact td,
+.an-table--compact th { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+
+.an-table--rows tbody tr { cursor: pointer; transition: background var(--fast) var(--ease); }
+.an-table--rows tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.an-table--rows tbody tr.open { background: var(--accent-soft); }
+
+/* ---- Status pills ------------------------------------------------------- */
+.an-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.an-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.an-status--shadow   { color: var(--text-muted); }
+.an-status--held     { color: var(--warn); }
+.an-status--approved { color: var(--accent); }
+.an-status--sent,
+.an-status--received { color: var(--ok); }
+.an-status--cancelled { color: var(--text-faint); }
+
+.an-held {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+  max-width: 26rem;
+}
+
+/* ---- Filters ------------------------------------------------------------ */
+.an-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.an-chip {
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  transition:
+    color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
+}
+
+.an-chip:hover:not(:disabled) { color: var(--text); border-color: var(--text-faint); }
+.an-chip:active:not(:disabled) { transform: scale(0.97); }
+
+.an-chip.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.an-chip--solid {
+  background: var(--beam);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(244, 0, 161, 0.24);
+}
+
+.an-chip--solid:hover:not(:disabled) { color: #fff; border-color: transparent; }
+.an-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- Order passport -----------------------------------------------------
+ * The reason a quantity is what it is. Presented as a record rather than as
+ * prose: a reader checking one figure should find it without reading the rest. */
+.an-detail { display: grid; gap: var(--space-4); }
+
+.an-line {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.an-line > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.an-line h3 { font-size: var(--text-md); }
+
+.an-passport {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.an-passport-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.an-passport dt { color: var(--text-muted); }
+.an-passport dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.an-choice {
+  font-size: var(--text-sm);
+  color: var(--text);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  line-height: var(--leading-relaxed);
+}
+
+/* ---- Report ------------------------------------------------------------- */
+.an-report {
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  display: grid;
+  gap: var(--space-6);
+}
+
+.an-report-head h2 {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.an-narrative {
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+  max-width: 66ch;
+}
+
+.an-report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-6);
+}
+
+.an-big {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-light, 300);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  margin-block: var(--space-2) var(--space-1);
+}
+
+.an-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.an-idea {
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  margin-top: var(--space-2);
+}
+
+.an-idea h4 { font-size: var(--text-base); margin-bottom: var(--space-1); }
+.an-idea p { font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-relaxed); }
+
+.an-journal { display: grid; gap: var(--space-2); }
+
+/* ---- Period picker ------------------------------------------------------ */
+
+.an-period {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.an-period-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* The presets sit on their own line above the calendar: they answer the
+   question most of the time, and putting them after two date fields would
+   make everyone fill the fields first. */
+.an-period-row:first-child {
+  align-items: center;
+}
+
+.an-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.an-date {
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-date:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.an-date:disabled {
+  opacity: 0.6;
+}
+
+/* The browser draws the picker glyph in its own colour, which is near-black
+   and disappears on a dark surface. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .an-date::-webkit-calendar-picker-indicator {
+    filter: invert(1) opacity(0.75);
+  }
+}
+
+:root[data-theme="dark"] .an-date::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(0.75);
+}
+
+/* ---- Print --------------------------------------------------------------
+ * The report on paper, which is what "PDF" means here: the browser's own
+ * print pipeline, so there is one layout and one set of numbers rather than a
+ * second renderer that drifts.
+ *
+ * Everything interactive goes: navigation, filters, the buttons that produced
+ * this page. Colour goes too — a report is printed to be filed and read, and
+ * tinted panels cost ink to say what a rule says for free. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+
+  :root {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #fff;
+    --surface-3: #fff;
+    --text: #000;
+    --text-muted: #333;
+    --text-faint: #555;
+    --border: #ccc;
+    --border-strong: #999;
+    --accent: #000;
+    --accent-soft: transparent;
+    --beam: #000;
+  }
+
+  .admin-nav,
+  .admin-topbar,
+  .no-print,
+  .an-filters,
+  .an-journal .an-section-head span {
+    display: none !important;
+  }
+
+  .an,
+  .an-report,
+  .an-table-wrap {
+    max-width: none;
+    border: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .an-report { gap: 1.2rem; }
+
+  /* A table split across a page break loses its header, and a report whose
+     second page is unlabelled columns is a report nobody trusts. */
+  .an-table { page-break-inside: auto; }
+  .an-table thead { display: table-header-group; }
+  .an-table tr { page-break-inside: avoid; }
+
+  .an-report,
+  .an-journal { page-break-inside: auto; }
+  .an-idea { page-break-inside: avoid; }
+
+  a[href]::after { content: ""; }
+}

@@ -1,0 +1,25 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+tok.txt
+
+# Build output and dependencies
+bin/
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Logs and local run artefacts
+*.log
+worker.log
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

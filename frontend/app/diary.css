@@ -1,0 +1,2012 @@
+/*
+ * The beauty tracker.
+ *
+ * Four screens under one bar: the day, the diary, the jars, the person.
+ * On a phone the bar sits at the bottom where the thumb is and the page is
+ * one column; on a desktop the bar is in the top bar and «Сегодня» opens
+ * into two columns — the checklist, and beside it the one tap for the
+ * diary and the streak. Same components on both; only the frame changes,
+ * which is the frame a native app would share.
+ *
+ * The rule the backend enforces — «без диагнозов» — is a rule here too. The
+ * trends say "higher than the previous period", never "better"; the routine
+ * says what an ingredient does, never what the person has.
+ */
+
+:root {
+  --tr-column: 64rem;
+  --tr-top: 3.5rem;
+  --tr-tabbar: 4.25rem;
+}
+
+.diary-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  animation: page-in var(--normal) var(--ease) both;
+}
+
+/* ---- Top bar --------------------------------------------------------------- */
+
+.tr-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--glass-edge);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow: inset 0 1px 0 var(--glass-line);
+}
+
+.tr-top-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: min(var(--tr-column), 100%);
+  min-height: var(--tr-top);
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+}
+
+.tr-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 auto;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.tr-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+
+.tr-tabs button svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-faint);
+  transition: color var(--fast) var(--ease);
+}
+
+.tr-tabs button:hover {
+  color: var(--text);
+}
+
+.tr-tabs button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+
+.tr-tabs button.active svg {
+  color: var(--accent);
+}
+
+.tr-top-chat {
+  margin-left: auto;
+}
+
+/* The phone's bar. Hidden until the top tabs give way to it. */
+.tr-tabbar {
+  display: none;
+}
+
+/* ---- Body and screens ------------------------------------------------------ */
+
+.tr-body {
+  flex: 1;
+  width: min(var(--tr-column), 100%);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-16);
+}
+
+.tr-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.tr-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tr-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.tr-section-head h2 {
+  font-size: var(--text-lg);
+}
+
+/* Kept for anything still on the old names. */
+.diary-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.diary-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.diary-section-head h2 {
+  font-size: var(--text-lg);
+}
+
+/* ---- The day ---------------------------------------------------------------- */
+
+.tr-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tr-hero-greeting {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.tr-hero-date {
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.tr-hero-weather {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.tr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.tr-chip strong {
+  color: var(--text);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-medium);
+}
+
+.tr-uv-bar {
+  width: 3.25rem;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.tr-uv-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--text-faint);
+}
+
+.tr-uv-fill.is-mid {
+  background: var(--warn);
+}
+
+.tr-uv-fill.is-high {
+  background: var(--brand);
+}
+
+.tr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.tr-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tr-aside {
+  position: sticky;
+  top: calc(var(--tr-top) + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tr-theme {
+  padding: var(--space-4);
+}
+
+/* One tap for the diary. */
+.qc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.qc-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qc-scale {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+}
+
+.qc-scale button {
+  min-height: 3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
+}
+
+.qc-scale button:hover {
+  border-color: var(--text-faint);
+}
+
+.qc-scale button:active {
+  transform: scale(0.96);
+}
+
+.qc-scale button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.qc-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.qc-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.qc-more svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The streak, small. */
+.sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.sm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sm-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+/* Display-face figures, not tabular ones: Fixel's tabular zero is slashed. */
+.sm-num {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+}
+
+.sm-caption {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.sm-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+}
+
+.sm-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-faint);
+  font-size: 0.625rem;
+}
+
+.sm-dot {
+  width: 100%;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-3);
+}
+
+.sm-dot.is-part {
+  background: color-mix(in srgb, var(--brand) 35%, var(--surface-3));
+}
+
+.sm-dot.is-full {
+  background: var(--brand);
+}
+
+.sm-dot.is-today {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.sm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.sm-actions svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- The person --------------------------------------------------------------- */
+
+.tr-account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.tr-account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-semibold);
+}
+
+.tr-account-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.tr-about {
+  max-width: 56ch;
+  line-height: var(--leading-relaxed);
+}
+
+/* ---- The month ----------------------------------------------------------
+ * A strip of the last 28 days. A filled day has an entry; the beam marks the
+ * one being edited. Gaps are shown as gaps — a diary that hides the days you
+ * skipped is flattering you.
+ */
+.diary-strip {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: var(--space-1);
+}
+
+.diary-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: var(--space-1) 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+
+.diary-day:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.diary-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.diary-day--filled {
+  color: var(--text);
+}
+
+.diary-day--filled .diary-day-dot {
+  background: var(--accent);
+}
+
+.diary-day--active {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+
+.diary-day--active .diary-day-dot {
+  background: var(--beam);
+}
+
+/* ---- The entry ---------------------------------------------------------- */
+
+.diary-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.diary-entry-date {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.diary-entry-date h3 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.015em;
+}
+
+.diary-axes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.diary-axis {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 2fr;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.diary-axis-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.diary-axis-label strong {
+  font-weight: var(--weight-medium);
+}
+
+.diary-axis-label span {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/* Each axis keeps its own ends named: a 5 on «жирность» and a 5 on «общее
+ * состояние» point in opposite directions, and a bare number hides that. */
+.diary-axis-scale {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.diary-axis-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.diary-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.diary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.diary-saved {
+  color: var(--ok);
+  font-size: var(--text-sm);
+}
+
+/* ---- Trends ------------------------------------------------------------- */
+
+/* Five axes on a grid that may not divide by five: the hairlines are drawn on
+ * the cells, so a spare cell is just surface, not a grey hole. */
+.diary-trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.diary-trend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--border);
+}
+
+.diary-trend-axis {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.diary-trend-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-light, 300);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-trend-delta {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--text-faint);
+}
+
+.diary-trend-delta--up {
+  color: var(--accent);
+}
+
+.diary-trend-delta--down {
+  color: var(--magenta);
+}
+
+.diary-trend-note {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+/* ---- Routine ------------------------------------------------------------ */
+
+.diary-routine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.diary-routine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.diary-routine-head .segmented {
+  min-width: 14rem;
+}
+
+.diary-routine-head .segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.diary-steps {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Numbered, because the order is the advice: a serum over a cream sits on
+ * top of it. */
+.diary-step {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+}
+
+.diary-step:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.diary-step-no {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.diary-step--empty .diary-step-no {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+
+.diary-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.diary-step-kind {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.diary-step-name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.diary-step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.diary-step-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.diary-step--empty .diary-step-note {
+  color: var(--text-faint);
+}
+
+.diary-step-price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.diary-days {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.diary-days span {
+  width: 1.125rem;
+  height: 1.125rem;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font-size: 0.625rem;
+  font-weight: var(--weight-medium);
+}
+
+.diary-days span.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diary-routine-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.diary-routine-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.diary-routine-total strong {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-routine-rationale {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.diary-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ---- Profile ------------------------------------------------------------ */
+
+.diary-profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.diary-profile-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.diary-inci {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.diary-inci .grant {
+  text-transform: none;
+}
+
+/* ---- The day: weather, tips, checklist ---------------------------------- */
+
+.weather {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+}
+
+.weather-main {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-medium);
+}
+
+.weather-sub {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tip {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.tip--spf {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-5);
+}
+
+.today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.today-tabs {
+  min-width: 18rem;
+}
+
+.today-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.today-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.today-progress .donut-value {
+  font-size: 15px;
+}
+
+.today-progress-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.today-steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.step-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  transition: opacity var(--fast) var(--ease);
+}
+
+.step-row:first-child {
+  border-top: 0;
+}
+
+.step-row--done .step-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+
+.step-row--empty {
+  opacity: 0.7;
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.step-kind {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.step-name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.step-note {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.step-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.step-price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.step-more {
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.step-detail {
+  grid-column: 1 / -1;
+  animation: page-in var(--normal) var(--ease) both;
+}
+
+.step-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.step-guide-grid {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-4);
+}
+
+.step-guide-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.step-guide-cell p {
+  line-height: var(--leading-relaxed);
+  font-size: var(--text-sm);
+}
+
+.step-guide-cell strong {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.step-guide-tip {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--brand);
+}
+
+.wait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wait-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.wait-fill {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transition: width 1s linear;
+}
+
+.wait-text {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.wait--done .wait-text {
+  color: var(--ok);
+  font-weight: var(--weight-medium);
+}
+
+.today-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.today-total {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* ---- Streak calendar ---------------------------------------------------- */
+
+.streak {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+}
+
+.streak-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.streak-num {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.streak-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.streak-legend .streak-cell {
+  width: 12px;
+  height: 12px;
+  font-size: 0;
+}
+
+.streak-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+}
+
+.streak-weekday {
+  text-align: center;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  padding-bottom: var(--space-1);
+}
+
+.streak-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.6;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--fast) var(--ease);
+}
+
+.streak-cell--part {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.streak-cell--full {
+  background: var(--brand);
+  color: #fff;
+}
+
+.streak-cell--today {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* ---- Compatibility ------------------------------------------------------ */
+
+/* What to take instead: one block per product that clashed, product rows
+ * with the reason written under the name. */
+.compat-alt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.compat-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.compat-option:first-of-type {
+  border-top: 0;
+}
+
+.compat-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.compat-option-name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.compat-option-why {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.compat-option-price {
+  flex: none;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.compat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+}
+
+.compat-search {
+  position: relative;
+}
+
+.compat-hits {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow:
+    inset 0 1px 0 var(--glass-line),
+    var(--shadow-md);
+}
+
+.compat-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.compat-hit:hover {
+  background: var(--surface-2);
+}
+
+.compat-hit-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.compat-hit-text > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compat-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.compat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0.2rem 0.3rem 0.2rem 0.3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.compat-item--name {
+  padding-left: var(--space-3);
+}
+
+.compat-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 18rem;
+}
+
+.compat-remove {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.compat-remove:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.compat-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.compat-conflict {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.compat-conflict p {
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.compat-products {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.compat-products li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--border);
+}
+
+.compat-actives {
+  color: var(--text-faint);
+  text-align: right;
+}
+
+/* ---- Reminders ---------------------------------------------------------- */
+
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+}
+
+.reminders-row--push {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.reminders-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+}
+
+.reminders-grid .row {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.reminders-grid .field {
+  min-width: 0;
+}
+
+/* ---- The rhythm of the day ---------------------------------------------
+ * Chips for what happened that has nothing to do with a jar. A pressed chip
+ * is a fact on today's entry; the tips beside the routine change with it,
+ * the plan does not.
+ */
+.rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rhythm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.rhythm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rhythm-chips .chip {
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+}
+
+.rhythm-chips .chip[disabled] {
+  opacity: 0.6;
+}
+
+.rhythm-yesterday {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.chip[aria-pressed="true"] .rhythm-yesterday {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.tip--recovery,
+.tip--workout {
+  border: 1px solid color-mix(in srgb, var(--brand) 45%, var(--border));
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* A step the day says to leave out: softened, still tickable. */
+.step-row--rest .step-name {
+  color: var(--text-muted);
+}
+
+.step-advice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.step-flag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* ---- Share card ---------------------------------------------------------
+ * Drawn on a canvas, shown scaled; always light, whatever the theme.
+ */
+.share-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.share-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.share-preview {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.share-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The actions wrap on a phone: three buttons in a row are wider than the
+ * screen, and a dialog that cannot shrink pushes past the viewport. */
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.share-status {
+  flex: 1 1 8rem;
+  color: var(--ok);
+  font-size: var(--text-sm);
+}
+
+/* ---- Hayat Refresh ------------------------------------------------------
+ * Empty containers back to the shop. Tiles, a form that ends in a code, the
+ * code as a QR for the counter, the bags so far.
+ */
+.refresh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Four tiles in a reading column: two by two, never three and a gap. */
+.refresh .an-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.refresh-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+}
+
+.refresh-form-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.refresh-form-head h3 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.refresh-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.refresh-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem 5.5rem auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.refresh-chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.refresh-chosen-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.refresh-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.refresh-materials tr.muted td {
+  color: var(--text-faint);
+}
+
+.refresh-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.refresh-code img {
+  width: min(240px, 70vw);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.refresh-code-text {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.12em;
+}
+
+.refresh-code-items {
+  list-style: none;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.refresh-list {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-6);
+}
+
+.refresh-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.refresh-row:first-child {
+  border-top: 0;
+}
+
+.refresh-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The counter's screen. */
+.refresh-queue-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.refresh-queue-bar .segmented {
+  flex: 1 1 24rem;
+}
+
+.refresh-queue-bar input {
+  flex: 1 1 16rem;
+  min-width: 12rem;
+}
+
+.refresh-decide-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
+@media (max-width: 40rem) {
+  .refresh-line {
+    grid-template-columns: 1fr 5.5rem auto;
+  }
+
+  .refresh-line > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .refresh-row {
+    grid-template-columns: 1fr;
+  }
+
+  .refresh-form,
+  .refresh-list {
+    padding: var(--space-4);
+  }
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+
+@media (max-width: 40rem) {
+  .diary {
+    padding: var(--space-4) var(--space-3) var(--space-12);
+  }
+
+  .today,
+  .streak,
+  .compat,
+  .reminders {
+    padding: var(--space-4);
+  }
+
+  .today-tabs {
+    min-width: 100%;
+  }
+
+  .step-row {
+    grid-template-columns: auto auto 1fr;
+  }
+
+  .step-side {
+    grid-column: 3;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .step-guide-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .weather {
+    align-items: flex-start;
+  }
+
+  .diary-strip {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .diary-axis {
+    grid-template-columns: 1fr;
+  }
+
+  .diary-entry,
+  .diary-routine,
+  .diary-profile {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .diary-step {
+    grid-template-columns: 2rem 1fr;
+  }
+
+  .diary-step-price {
+    grid-column: 2;
+  }
+}
+
+/* ---- The frame on a phone ------------------------------------------------------
+ * The top tabs give way to a bar along the bottom; «Сегодня» becomes one
+ * column with the checklist first; the body leaves room for the bar and the
+ * home indicator under it.
+ */
+@media (max-width: 60rem) {
+  .tr-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tr-aside {
+    position: static;
+  }
+}
+
+@media (max-width: 48rem) {
+  .tr-top-inner {
+    padding: 0 var(--space-4);
+    min-height: 3.25rem;
+  }
+
+  .tr-tabs {
+    display: none;
+  }
+
+  .tr-top-chat span {
+    display: none;
+  }
+
+  .tr-body {
+    padding: var(--space-4) var(--space-4) calc(var(--tr-tabbar) + env(safe-area-inset-bottom, 0px) + var(--space-8));
+  }
+
+  .tr-screen {
+    gap: var(--space-6);
+  }
+
+  .tr-hero-greeting {
+    font-size: var(--text-2xl);
+  }
+
+  .tr-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    min-height: var(--tr-tabbar);
+    padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--glass-edge);
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(1.7);
+    backdrop-filter: blur(24px) saturate(1.7);
+    box-shadow: inset 0 1px 0 var(--glass-line);
+  }
+
+  .tr-tabbar button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 3.25rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-faint);
+    font: inherit;
+    font-size: 0.6875rem;
+    font-weight: var(--weight-medium);
+    transition: color var(--fast) var(--ease);
+  }
+
+  .tr-tabbar button svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tr-tabbar button.active {
+    color: var(--accent);
+  }
+
+  .qc-scale button {
+    min-height: 3.25rem;
+  }
+
+  .today,
+  .streak,
+  .compat,
+  .reminders,
+  .qc,
+  .sm {
+    padding: var(--space-4);
+  }
+}
+
+
+/* ---- First open: the profile before the plan ------------------------------ */
+.tr-onboard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-left: 3px solid var(--brand);
+}
+
+.tr-onboard-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+@media (max-width: 40rem) {
+  .tr-onboard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ---- «Мои средства» -------------------------------------------------------- */
+.mine {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mine-block {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.mine-title {
+  font-size: var(--text-md);
+}
+
+.mine-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mine-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.mine-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.mine-row-text,
+.mine-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mine-name {
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+}
+
+.mine-chip {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.mine-chip--now {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.mine-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.mine-item .thumb {
+  background: #fff;
+}
+
+@media (max-width: 40rem) {
+  .mine-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mine-row .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* ---- Time as two lists ----------------------------------------------------- */
+.time-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.time-field select.field-input {
+  width: 4.1rem;
+  min-width: 0;
+  padding-inline: 0.6rem 0.25rem;
+}

@@ -1,0 +1,43 @@
+name: beauty-ai
+
+app:
+  name: beauty-ai
+  host: 0.0.0.0
+  port: "8520"
+  version: "0.1.0"
+  log_level: info
+  env: dev
+
+database:
+  # The port docker-compose publishes postgres on (DB_PORT, default 5533), so a
+  # binary run straight from the host finds the same database the stack uses.
+  # Inside the api container BAI_DATABASE__PORT=5432 overrides this.
+  host: localhost
+  port: 5533
+  user: postgres
+  password: postgres
+  name: beauty_ai
+  sslmode: disable
+
+openai:
+  api_key: ""
+  # model is what a buyer reads: the planner and the consultation.
+  # model_light is the machinery nobody reads — column mapping, catalogue
+  # enrichment, the answer judge, the nightly digest.
+  model: gpt-5.4
+  model_light: gpt-4.1-mini
+  endpoint: "https://api.openai.com/v1/chat/completions"
+  temperature: 0.2
+  timeout_seconds: 25
+  rate_limit_per_minute: 60
+
+auth:
+  jwt_secret: ""
+  encryption_key: ""
+  cookie_secure: false
+
+search:
+  default_limit: 5
+  max_limit: 20
+  max_terms: 30
+  miss_buffer: 1024

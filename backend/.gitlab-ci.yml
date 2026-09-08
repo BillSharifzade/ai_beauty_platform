@@ -1,0 +1,63 @@
+stages:
+  - check
+
+variables:
+  # Pin the toolchain to the image's Go: never download one mid-pipeline.
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+
+.go-cache: &go-cache
+  cache:
+    key:
+      files:
+        - go.sum
+    paths:
+      - .gocache
+      - .gomodcache
+
+build:
+  stage: check
+  image: golang:1.27
+  <<: *go-cache
+  before_script:
+    - export GOCACHE="$CI_PROJECT_DIR/.gocache"
+    - export GOMODCACHE="$CI_PROJECT_DIR/.gomodcache"
+  script:
+    - go build ./...
+    - go vet ./...
+
+lint:
+  stage: check
+  image: golangci/golangci-lint:v2.13
+  <<: *go-cache
+  before_script:
+    - export GOCACHE="$CI_PROJECT_DIR/.gocache"
+    - export GOMODCACHE="$CI_PROJECT_DIR/.gomodcache"
+  script:
+    - golangci-lint run ./... --timeout 5m
+
+migrations:
+  stage: check
+  image: golang:1.27
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_DB: beauty_ai
+    AIA_DATABASE__HOST: postgres
+    AIA_DATABASE__PORT: "5432"
+    JWT_SECRET: ci-only-secret-not-used-for-anything-real
+  <<: *go-cache
+  before_script:
+    - export GOCACHE="$CI_PROJECT_DIR/.gocache"
+    - export GOMODCACHE="$CI_PROJECT_DIR/.gomodcache"
+  script:
+    # Starting the API applies every migration. If one is broken the binary
+    # exits non-zero before it ever listens, so the job fails here.
+    - go build -o /tmp/api ./cmd/api
+    - timeout 90 /tmp/api & APP=$!
+    - sleep 25
+    - wget -qO- http://127.0.0.1:8520/health
+    - kill $APP

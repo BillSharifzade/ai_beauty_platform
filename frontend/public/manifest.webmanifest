@@ -1,0 +1,21 @@
+{
+  "name": "Hayat Beauty — бьюти-трекер",
+  "short_name": "Hayat Beauty",
+  "description": "Уход по шагам с отметками, дневник кожи, напоминания и пустые баночки на переработку — из того, что есть на полке Hayat Beauty.",
+  "lang": "ru",
+  "start_url": "/app/diary",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f7f8",
+  "theme_color": "#f400a1",
+  "icons": [
+    { "src": "/brand/hb-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/hb-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Сегодня", "url": "/app/diary?tab=today" },
+    { "name": "Дневник", "url": "/app/diary?tab=diary" },
+    { "name": "Чат с ассистентом", "url": "/app" }
+  ]
+}

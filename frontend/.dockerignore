@@ -1,0 +1,7 @@
+node_modules
+.next
+.git
+README.md
+docker-compose.yaml
+Dockerfile
+.dockerignore

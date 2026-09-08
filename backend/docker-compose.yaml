@@ -1,0 +1,109 @@
+networks:
+  beauty-ai:
+    name: beauty-ai
+
+services:
+  postgres:
+    # Postgres 18 — the current major — built with pgvector already in it.
+    #
+    # It is the same server as postgres:18-alpine, plus the vector extension
+    # sitting unused on disk. That is deliberate: a major upgrade cannot read
+    # the previous version's data directory, so moving to it costs a wipe and a
+    # reseed. Doing that once for the version and again later for the extension
+    # would be paying the same price twice, and the extension is what the
+    # structured search (O-0) will need when a real
+    # shop's catalogue makes it necessary.
+    #
+    # Nothing enables it yet: `CREATE EXTENSION vector` belongs in the migration
+    # that first stores a vector, not here.
+    #
+    # The cost is image size — this one is Debian-based, roughly 450 MB against
+    # alpine's 250. Swap to postgres:18-alpine if that ever matters; the server
+    # and the data are identical.
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    container_name: beauty-ai-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: beauty_ai
+    ports:
+      - "127.0.0.1:${DB_PORT:-5533}:5432"
+    networks:
+      - beauty-ai
+    volumes:
+      # Mounted at /var/lib/postgresql, not at .../data.
+      #
+      # Postgres 18 images changed this. They store the cluster in a
+      # major-version subdirectory — /var/lib/postgresql/18/docker — the way
+      # pg_ctlcluster expects, so that pg_upgrade --link can work without a
+      # mount point in the way. A volume mounted at the old .../data path is
+      # refused outright: the container prints an explanation and exits 1,
+      # which reads as "postgres is broken" rather than "the mount moved".
+      #
+      # See docker-library/postgres#1259.
+      - beauty_ai_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d beauty_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: beauty-ai-api
+    ports:
+      - "${API_PORT:-8520}:8520"
+    environment:
+      BAI_DATABASE__HOST: postgres
+      BAI_DATABASE__PORT: 5432
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # Web Push for the tracker's reminders; generate with `go run ./cmd/vapid >> .env`.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:hello@hbshop.tj}
+    networks:
+      - beauty-ai
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8520/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  # The eval harness. It is a tools-profile service so it never starts with
+  # the stack, and it runs Go from the same image the api is built with rather
+  # than from the host: nothing here is expected to be installed locally.
+  #
+  #     docker compose --profile tools run --rm evals
+  evals:
+    image: golang:1.27-alpine
+    profiles: ["tools"]
+    working_dir: /src
+    volumes:
+      - .:/src
+      - beauty_ai_gomod:/go/pkg/mod
+    environment:
+      EVAL_API: http://api:8520
+      # The cart evals reach the query directly: the path they cover needs a
+      # signed-in user and a planner call to exercise over HTTP, none of which
+      # is what decides which product answers a request.
+      EVAL_DB: postgres://postgres:postgres@postgres:5432/beauty_ai?sslmode=disable
+    networks:
+      - beauty-ai
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["go", "test", "./internal/evals/...", "-v", "-count=1"]
+
+volumes:
+  beauty_ai_pgdata:
+  # Kept so a rerun does not re-download the module graph every time. A slow
+  # eval is an eval that stops being run.
+  beauty_ai_gomod:

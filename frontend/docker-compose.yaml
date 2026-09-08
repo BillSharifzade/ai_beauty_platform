@@ -1,0 +1,18 @@
+# Joins the network created by beauty-ai-backend's compose file, so the web
+# container reaches the API as http://api:8510 instead of guessing the host.
+networks:
+  beauty-ai:
+    name: beauty-ai
+    external: true
+
+services:
+  web:
+    build: .
+    container_name: beauty-ai-web
+    ports:
+      - "${WEB_PORT:-3020}:3020"
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://api:8520}
+    networks:
+      - beauty-ai
+    restart: unless-stopped

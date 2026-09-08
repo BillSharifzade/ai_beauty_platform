@@ -1,0 +1,49 @@
+"use client";
+
+import type { SkinContext } from "@/lib/types";
+
+/**
+ * The top of «Сегодня»: a greeting, the date, and the sky over the shop.
+ *
+ * The greeting is the one line on the page that is about the person and not
+ * the products; it is allowed to be warm. The weather is chips, not a
+ * widget: temperature, sky, humidity and a small UV bar, because the UV
+ * number is the only one that changes what goes on the face today.
+ */
+export function Hero({ name, context }: { name: string; context: SkinContext | null }) {
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 5 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  const date = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+  const w = context?.weather;
+  const uv = w ? Math.max(0, Math.min(11, w.uv_max)) : 0;
+
+  return (
+    <header className="tr-hero">
+      <h1 className="tr-hero-greeting">
+        {greeting}
+        {first && /\D/.test(first) ? `, ${first}` : ""}
+      </h1>
+      <p className="tr-hero-date">{date[0]?.toUpperCase() + date.slice(1)}</p>
+      <div className="tr-hero-weather" aria-label="Погода">
+        {w ? (
+          <>
+            <span className="tr-chip">
+              <strong>{Math.round(w.temp_c)}°</strong> {w.text} · {w.place}
+            </span>
+            <span className="tr-chip">влажность {Math.round(w.humidity)}%</span>
+            <span className="tr-chip tr-uv" title={`УФ-индекс до ${Math.round(w.uv_max)}`}>
+              УФ {Math.round(w.uv_max)}
+              <span className="tr-uv-bar" aria-hidden="true">
+                <span className={`tr-uv-fill ${uv >= 6 ? "is-high" : uv >= 3 ? "is-mid" : ""}`} style={{ width: `${(uv / 11) * 100}%` }} />
+              </span>
+            </span>
+          </>
+        ) : (
+          <span className="tr-chip muted">{context ? "погода недоступна" : "…"}</span>
+        )}
+      </div>
+    </header>
+  );
+}

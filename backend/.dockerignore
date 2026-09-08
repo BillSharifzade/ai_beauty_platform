@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.vscode
+.env
+tok.txt
+docker-compose.yaml
+Dockerfile
+.dockerignore
+.gitignore

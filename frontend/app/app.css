@@ -1,0 +1,1854 @@
+/*
+ * The chat surface.
+ *
+ * The shape is the one people already know from the big chat apps: a quiet
+ * rail of past conversations on the left, one reading column in the middle, a
+ * floating composer at the bottom. The buyer speaks in a bubble on the right;
+ * the shop answers on the page, under its mark, with no container — it is the
+ * host, not another participant.
+ *
+ * A fresh conversation is different: the greeting and the composer sit in the
+ * middle of the screen, where the eye lands, and the transcript column is
+ * empty. The moment the first message goes, the composer drops to the bottom
+ * and stays there.
+ */
+
+.shell {
+  animation: page-in var(--normal) var(--ease) both;
+  display: grid;
+  grid-template-columns: var(--rail) 1fr;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  /* The column and the rail move together. Animating only the rail's
+   * transform while the column snapped to zero was the glitch on close. */
+  transition: grid-template-columns var(--normal) var(--ease);
+}
+
+.shell.collapsed {
+  grid-template-columns: 0 1fr;
+}
+
+/* ---- Sidebar ------------------------------------------------------------ */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--glass-edge);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  overflow: hidden;
+  transition:
+    transform var(--normal) var(--ease),
+    opacity var(--normal) var(--ease);
+}
+
+/* The rail's contents keep their width while the column shrinks, so text does
+ * not reflow mid-animation. */
+.sidebar > * {
+  min-width: var(--rail);
+}
+
+.shell.collapsed .sidebar {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+
+.sidebar-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-3) var(--space-3);
+}
+
+.sidebar-head .brand {
+  padding: 0 var(--space-2);
+}
+
+.new-chat {
+  justify-content: flex-start;
+  width: 100%;
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs);
+}
+
+.new-chat svg {
+  color: var(--accent);
+}
+
+/* Fixed destinations beneath the new-chat button: the diary, the admin panel
+ * for those who have it. Same row shape as a conversation so the rail reads as
+ * one list. */
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--space-3);
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  text-decoration: none;
+  text-align: left;
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.sidebar-link svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-faint);
+}
+
+.sidebar-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sidebar-link.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+
+.sidebar-link.active svg {
+  color: var(--accent);
+}
+
+.session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3) var(--space-4);
+}
+
+.session-group {
+  padding: var(--space-4) var(--space-3) var(--space-2);
+  color: var(--text-faint);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  transition: background var(--fast) var(--ease);
+}
+
+.session-item:hover {
+  background: var(--surface-2);
+}
+
+.session-item.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.session-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: var(--text-base);
+  color: var(--text-muted);
+}
+
+.session-item.active .session-open {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+/* A conversation with a basket still open carries a dot; it is the only
+ * decoration a row gets. */
+.session-dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.session-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-delete {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--text-lg);
+  line-height: 1;
+  opacity: 0;
+  transition:
+    opacity var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.session-item:hover .session-delete,
+.session-delete:focus-visible {
+  opacity: 1;
+}
+
+.session-delete:hover {
+  color: var(--danger);
+}
+
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.sidebar-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+
+.sidebar-user-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.sidebar-user-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/* The rail before the first conversation: one quiet line, not an empty box. */
+.session-empty {
+  padding: var(--space-4) var(--space-3);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--beam-soft);
+  color: var(--accent);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+.sidebar-links {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0 var(--space-3);
+}
+
+.link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: color var(--fast) var(--ease);
+}
+
+.link-button:hover {
+  color: var(--text);
+}
+
+.sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(11, 11, 13, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: scrim-in var(--fast) var(--ease) both;
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Main --------------------------------------------------------------- */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+  position: relative;
+}
+
+/* Thin and translucent: the title and the menu button, nothing else. It
+ * blurs the transcript scrolling under it rather than drawing a line across
+ * the page. */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--glass-edge);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow: inset 0 1px 0 var(--glass-line);
+}
+
+.topbar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: min(var(--column), 100%);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-10);
+}
+
+/* ---- Fresh conversation -------------------------------------------------
+ *
+ * The greeting, then the composer, then a few things to say — centred in the
+ * empty space, the way a new chat opens in most chat apps. The composer here is the
+ * same component as the one at the bottom; only its frame is gone.
+ */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-8);
+  width: min(var(--column), 100%);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4) var(--space-12);
+}
+
+.empty-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.empty-inner .brand-mark {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 28%;
+  box-shadow: var(--glow);
+  margin-bottom: var(--space-3);
+}
+
+.empty-inner h1 {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.empty-inner p {
+  max-width: 34rem;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+  text-wrap: pretty;
+}
+
+/* The bottom composer's frame is not wanted in the middle of the page. */
+.empty .composer-wrap {
+  padding: 0;
+  background: none;
+}
+
+.empty .composer-wrap::before {
+  display: none;
+}
+
+/* Openings. Pills, centred, wrapping: things a person can say, not features. */
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.suggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.375rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: left;
+  transition:
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
+}
+
+.suggestion:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.suggestion:active {
+  transform: scale(0.98);
+}
+
+/* ---- Turns -------------------------------------------------------------- */
+
+.turn {
+  display: flex;
+  flex-direction: column;
+}
+
+.turn.user {
+  align-items: flex-end;
+}
+
+.bubble {
+  max-width: 78%;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-xs);
+  background: var(--surface-user);
+  color: var(--text);
+  line-height: var(--leading-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The assistant's turn: the mark in the margin, the answer beside it. */
+.turn.assistant {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.turn-mark {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: 2px;
+  border-radius: 28%;
+  box-shadow: 0 2px 8px rgba(244, 0, 161, 0.24);
+}
+
+/* A follow-up under the same answer: the mark's column stays, the mark does
+ * not, and the gap closes so the two read as one turn. */
+.turn-mark--blank {
+  visibility: hidden;
+}
+
+.turn-continued {
+  margin-top: calc(-1 * var(--space-5));
+}
+
+.assistant-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+
+.assistant-text {
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+  /* The model answers in lines — a comparison is a list, not a paragraph.
+     Without this every newline collapses and the structure is lost. */
+  white-space: pre-line;
+}
+
+.typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: var(--space-3) 0;
+}
+
+.typing span {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--lilac);
+  animation: blink 1.3s infinite ease-in-out;
+}
+
+.typing span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.typing span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes blink {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* ---- Refinement chips ---------------------------------------------------
+ * The follow-up sits beside a finished list, so a default is never a dead end.
+ */
+
+.refinement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.refinement-question {
+  color: var(--text);
+  font-size: var(--text-base);
+}
+
+.refinement-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.refinement-skip {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.refinement-skip:hover:not(:disabled) {
+  color: var(--text-muted);
+}
+
+.refinement-skip:disabled {
+  opacity: 0.5;
+}
+
+/* ---- Proposed list ------------------------------------------------------ */
+
+/* The positions the buyer agrees to before anything is priced. It is a
+   different object from the cart and reads as one: no prices, no shops, no
+   controls except the single button that turns it into a basket. */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+/* A list that has already been corrected stays readable as history, and stops
+   competing with the current one for attention. */
+.plan-past {
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+.plan-goal {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.plan-items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.plan-item:first-child {
+  border-top: 0;
+}
+
+.plan-name {
+  overflow-wrap: anywhere;
+}
+
+/* The category the product was found under, kept as small print beneath the
+   product itself: it is what the buyer asked for, so a wrong pick is only
+   recognisable next to it. */
+.plan-query {
+  display: block;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.plan-amount {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plan-optional {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.plan-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.plan-hint {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* ---- Cart --------------------------------------------------------------- */
+
+.cart {
+  --indent: calc(1.375rem + var(--space-3));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) 0;
+}
+
+.goal + .goal {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.goal-title {
+  font-size: var(--text-lg);
+}
+
+.completeness {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.completeness-bar {
+  width: 4.5rem;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.completeness-bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--normal) var(--ease);
+}
+
+.fill-ok {
+  background: var(--beam);
+}
+
+.fill-warn {
+  background: var(--warn);
+}
+
+/* ---- What is needed -----------------------------------------------------
+ * The plain answer to "что мне купить и сколько", before any brand or price.
+ */
+.needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.needs-title {
+  color: var(--text-faint);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.needs-title-soft {
+  margin-top: var(--space-2);
+  color: var(--text-faint);
+}
+
+.needs-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.need {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+}
+
+.need-off {
+  color: var(--text-faint);
+}
+
+.need-mark {
+  width: 1rem;
+  flex: none;
+  color: var(--ok);
+}
+
+.need-off .need-mark {
+  color: var(--text-faint);
+}
+
+.need-name {
+  flex: none;
+}
+
+.need-qty {
+  font-weight: var(--weight-medium);
+}
+
+.need-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--warn);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.need-off .need-note {
+  color: var(--text-faint);
+}
+
+.goal-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.item:first-child {
+  border-top: 0;
+}
+
+/* Switched off: still readable, clearly not being bought. */
+.item-off .item-query,
+.item-off .chosen-list {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+
+.item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.item-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.item-query {
+  font-weight: var(--weight-medium);
+}
+
+.item-need {
+  padding: 0.0625rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* How the packs on the shelf add up against what was asked for. Sits under the
+ * product, because it is a statement about that product. */
+.item-coverage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--indent);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.item-coverage.warn {
+  color: var(--warn);
+}
+
+.item-total {
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.chosen-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--indent);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.chosen-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chosen-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.qty .btn-icon {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.item-issue {
+  padding-left: var(--indent);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.options-toggle {
+  align-self: flex-start;
+  margin-left: var(--indent);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.options-toggle:hover {
+  text-decoration: underline;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-left: var(--indent);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+
+.options li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Product cards ------------------------------------------------------ */
+
+/* Offered products are compared, not read, so they are laid out side by side
+   rather than stacked. The track is narrow on purpose: the chat column is not
+   a catalogue page, and two or three cards across is what fits beside a
+   conversation without the list turning into a shop. */
+.pcard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.75rem, 1fr));
+  gap: var(--space-3);
+  margin-left: var(--indent);
+  padding: 0;
+  list-style: none;
+}
+
+.pcard-grid > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* What is already in the basket sits at its own width, since it is one answer
+   rather than a set to choose between. */
+.pcard-grid--chosen {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 12rem));
+  justify-content: start;
+}
+
+.pcard {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition:
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
+}
+
+.pcard--pick {
+  cursor: pointer;
+}
+
+.pcard--pick:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.pcard--pick:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Chosen is carried by the border and the tick, never by colour alone. */
+.pcard--on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.pcard--out {
+  opacity: 0.55;
+}
+
+.pcard--out .pcard-shot {
+  filter: grayscale(1);
+}
+
+/* The picture, at a fixed ratio so a grid of them lines up whether the shots
+   arrive square from a studio or tall from a brand's site. */
+.pcard-shot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* Contained rather than cropped. Product photography arrives at whatever
+   proportion the brand shot it, and a square crop of a tall bottle cuts the
+   cap off — the one part of a packshot a buyer recognises it by. */
+.pcard-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: var(--space-2);
+}
+
+/* The designed empty state. A soft wash keyed off the product id gives an
+   unphotographed grid some variety, and the bottle mark says "no photograph
+   yet" without a broken-image box saying "something went wrong". */
+.pcard-shot--empty {
+  background: linear-gradient(
+    150deg,
+    oklch(var(--wash-l) var(--wash-c) var(--wash)) 0%,
+    oklch(calc(var(--wash-l) - 0.05) calc(var(--wash-c) + 0.015) calc(var(--wash) + 25)) 100%
+  );
+  color: oklch(var(--wash-ink) 0.11 var(--wash));
+}
+
+.pcard-shot--empty {
+  --wash-l: 0.95;
+  --wash-c: 0.045;
+  --wash-ink: 0.55;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pcard-shot--empty {
+    --wash-l: 0.3;
+    --wash-c: 0.04;
+    --wash-ink: 0.72;
+  }
+}
+
+:root[data-theme="dark"] .pcard-shot--empty {
+  --wash-l: 0.3;
+  --wash-c: 0.04;
+  --wash-ink: 0.72;
+}
+
+.pcard-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  min-width: 0;
+  border-top: 1px solid var(--border);
+}
+
+.pcard-brand {
+  color: var(--text-faint);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.625rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Three lines, then clipped. A name is how a buyer recognises the jar they
+   were told about, so it gets room — but not so much that a card grows to fit
+   a long one and breaks the row. */
+.pcard-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+
+.pcard-actives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pcard-actives li {
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--lilac-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.pcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.pcard-meta:empty {
+  display: none;
+}
+
+.pcard-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.pcard-price {
+  color: var(--text);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.pcard-left {
+  color: var(--warn);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* ---- Expiry discount ----------------------------------------------------
+ * The old price and the reason for it not being the price any more. Muted and
+ * small: the number that matters is what will be charged. The reason line is
+ * never hidden on narrow screens — it is the honest half of the claim. */
+.pcard-was {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  margin-right: var(--space-2);
+  text-decoration: line-through;
+}
+
+.pcard-why {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--warn);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+.pcard-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--beam);
+  color: #fff;
+  font-size: var(--text-xs);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard {
+    transition: none;
+  }
+
+  .pcard--pick:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---- Missing ------------------------------------------------------------ */
+
+.missing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+}
+
+.missing-title {
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.missing-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.missing-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.alternatives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.alternatives li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.alternative-name {
+  flex: 1;
+  min-width: 8rem;
+}
+
+.alternative-why {
+  display: block;
+  color: var(--warn);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+
+/* ---- Cart footer -------------------------------------------------------- */
+
+.cart-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.shop-totals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.shop-totals li {
+  display: flex;
+  justify-content: space-between;
+}
+
+.cart-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-md);
+}
+
+.cart-total strong {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.cart-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---- Receipt ------------------------------------------------------------ */
+
+.receipt {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.receipt-date {
+  margin-bottom: var(--space-4);
+}
+
+.receipt-shop + .receipt-shop {
+  margin-top: var(--space-5);
+}
+
+.receipt-shop-name {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-base);
+  color: var(--text-muted);
+}
+
+.receipt-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.receipt-lines li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.receipt-line-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.receipt-subtotal {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border);
+  font-size: var(--text-sm);
+}
+
+.receipt-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-strong);
+  font-size: var(--text-md);
+}
+
+.receipt-missing {
+  margin-top: var(--space-4);
+}
+
+/* ---- Composer -----------------------------------------------------------
+ *
+ * The one control a buyer uses constantly, so it gets the attention: a raised
+ * card that floats over the end of the transcript, with the beam on its edge
+ * the moment it has focus. There is no line across the page above it — the
+ * transcript fades out under it instead.
+ */
+
+/* `flex: none` because the field above grows: `.main` is a flex column, and
+ * once the composer is ten lines tall on a short phone the free space runs out.
+ * Without this the browser would take the overflow out of the composer — the
+ * thing being typed into — instead of out of `.scroll`, which is built to give
+ * it up. */
+.composer-wrap {
+  position: relative;
+  flex: none;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  background: var(--bg);
+}
+
+.composer-wrap::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: var(--space-8);
+  background: linear-gradient(to bottom, transparent, var(--bg));
+  pointer-events: none;
+}
+
+.composer {
+  width: min(var(--column), 100%);
+  margin: 0 auto;
+}
+
+/* `flex-end`, not `stretch`: when the field is six lines tall the camera, the
+ * microphone and the send button stay on the bottom edge beside the line being
+ * typed, rather than stretching into tall bars or drifting to the middle. */
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  transition:
+    border-color var(--normal) var(--ease),
+    box-shadow var(--normal) var(--ease);
+}
+
+.composer-box:focus-within {
+  border-color: var(--lilac);
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 4px var(--lilac-soft);
+}
+
+/* The field is as tall as what has been written in it.
+ *
+ * `field-sizing: content` is the whole mechanism where it is supported.
+ * Composer.tsx measures `scrollHeight` for the browsers that do not have it
+ * yet, and writes the same height inline — the two never fight, because the
+ * script checks for support before it touches anything.
+ *
+ * Deliberately no transition on height. */
+.composer-box textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  max-height: 13.75rem;
+  field-sizing: content;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  resize: none;
+  outline: none;
+  overflow-y: auto;
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+/* Content sizing measures the placeholder when the field is empty, and this
+ * placeholder is a whole sentence in Russian — on a phone it wraps, and the
+ * composer would open two lines tall before anyone had typed a thing. */
+.composer-box textarea:placeholder-shown {
+  field-sizing: fixed;
+}
+
+.composer-box textarea::placeholder {
+  color: var(--text-faint);
+}
+
+/* The camera and the microphone sit beside the send button, not in a menu
+ * behind a plus sign. Both are the whole point of the assistant for someone
+ * who does not know the word for what they want. */
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.composer-tools .btn-icon {
+  width: 2.375rem;
+  min-height: 2.375rem;
+  height: 2.375rem;
+  border-radius: 50%;
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
+}
+
+.composer-tools .btn-icon:not(.send):active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* The send button is where the beam lives on this screen. */
+.composer-box .send {
+  border-radius: 50%;
+}
+
+.composer-box .send:disabled {
+  background: var(--surface-3);
+  color: var(--text-faint);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.composer-hint {
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* Recording is a mode, and a mode has to be visible from across the room:
+ * the button fills, the hint changes, and a dot pulses. */
+.composer-hint--live {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--danger);
+}
+
+.composer-rec {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: rec-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+}
+
+.composer-hint--error {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-rec {
+    animation: none;
+  }
+}
+
+.composer-locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.composer-locked-text {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---- Auth --------------------------------------------------------------- */
+
+.auth {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* The shop's own storefront, blurred and veiled, behind the sign-in card. A
+ * blurred photograph is what makes the card read as glass; the veil keeps
+ * the card's text at full contrast whatever the photograph does. */
+.auth::before {
+  content: "";
+  position: absolute;
+  inset: -3rem;
+  z-index: -1;
+  background: url("/brand/stores/siema-1600.webp") center 40% / cover no-repeat;
+  filter: blur(18px) saturate(1.1);
+  opacity: 0.55;
+}
+
+.auth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+
+.auth-corner {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+.auth-card {
+  width: min(24rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow:
+    inset 0 1px 0 var(--glass-line),
+    var(--shadow-lg);
+}
+
+.auth-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.auth-head .brand-mark {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 28%;
+  box-shadow: var(--glow);
+  margin-bottom: var(--space-3);
+}
+
+.auth-head h1 {
+  font-size: var(--text-xl);
+}
+
+.auth-head p {
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+}
+
+.auth-switch {
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* ---- Responsive ---------------------------------------------------------- */
+
+@media (max-width: 54rem) {
+  .shell,
+  .shell.collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: 17rem;
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .sidebar.open {
+    transform: none;
+  }
+
+  .column,
+  .empty {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+
+  .empty {
+    gap: var(--space-6);
+  }
+
+  .goal,
+  .cart-foot {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .bubble {
+    max-width: 92%;
+  }
+
+  .turn.assistant {
+    gap: var(--space-3);
+  }
+
+  .composer-wrap {
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+
+  .composer-box {
+    border-radius: var(--radius-lg);
+  }
+
+  /* Openings on a phone: one column, full width, text kept on one line where
+   * it can be and wrapped tightly where it cannot. */
+  .suggestions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .suggestion {
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-4);
+    text-align: center;
+    line-height: var(--leading-tight);
+  }
+}
+
+/* ---- Hayat Refresh in the basket -----------------------------------------
+ * One choice at confirmation: spend the points or not. After confirmation the
+ * discount is read back from the ledger and shown under the total.
+ */
+.cart-bonus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.cart-bonus-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.cart-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.cart-line--pay {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.cart-line--earned {
+  color: var(--ok);
+}
+
+
+/* Where the chain holds it, under the card's meta line. */
+.pcard-stores {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* The price on the proposal card, above the amount. */
+.plan-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.plan-price {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}

@@ -1,0 +1,7 @@
+.env
+tok.txt
+bin/
+*.log
+.idea/
+.vscode/
+*.bak

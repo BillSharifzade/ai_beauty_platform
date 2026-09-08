@@ -1,0 +1,47 @@
+[
+ {
+  "id": 3,
+  "address": "ул. Х. Дехлави, 2 (Ватан)",
+  "shedule": "10:00 — 22:00, ежедневно",
+  "phone": "+992940909009",
+  "images": [
+   "https://hbshop.tj/media/shops/v1-min.png",
+   "https://hbshop.tj/media/shops/v2-min.png",
+   "https://hbshop.tj/media/shops/v3-min.png",
+   "https://hbshop.tj/media/shops/v4-min.png",
+   "https://hbshop.tj/media/shops/v5-min.png",
+   "https://hbshop.tj/media/shops/v6-min.png",
+   "https://hbshop.tj/media/shops/v7-min_1.png",
+   "https://hbshop.tj/media/shops/v8-min_1.png",
+   "https://hbshop.tj/media/shops/v9-min.png"
+  ]
+ },
+ {
+  "id": 1,
+  "address": "ТЦ «Сиема Молл»",
+  "shedule": "10:00 — 22:00, ежедневно",
+  "phone": "+992940909009",
+  "images": [
+   "https://hbshop.tj/media/shops/shop_siema.png",
+   "https://hbshop.tj/media/shops/1-min.png",
+   "https://hbshop.tj/media/shops/s3-min.png",
+   "https://hbshop.tj/media/shops/s4-min.png",
+   "https://hbshop.tj/media/shops/s5-min.png",
+   "https://hbshop.tj/media/shops/s6-min.png",
+   "https://hbshop.tj/media/shops/s7-min.png",
+   "https://hbshop.tj/media/shops/s8-min.png",
+   "https://hbshop.tj/media/shops/s9-min.png",
+   "https://hbshop.tj/media/shops/s10-min.png"
+  ]
+ },
+ {
+  "id": 2,
+  "address": "ТЦ Садбарг, 2-ой этаж",
+  "shedule": "9:30 — 18:00, пн – сб",
+  "phone": "+992940909009",
+  "images": [
+   "https://hbshop.tj/media/shops/shop_sadbarg.jpg",
+   "https://hbshop.tj/media/shops/sa2-min_1.png"
+  ]
+ }
+]

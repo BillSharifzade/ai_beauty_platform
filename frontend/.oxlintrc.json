@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "react",
+    "nextjs",
+    "jsx-a11y",
+    "import",
+    "promise"
+  ],
+
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+
+  "env": {
+    "builtin": true,
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+
+  "ignorePatterns": [".next/**", "node_modules/**", "next-env.d.ts", "public/**"],
+
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+
+    "react/refs": "off",
+
+    "import/no-unassigned-import": "off",
+
+    "react/set-state-in-effect": "warn",
+
+    "jsx-a11y/prefer-tag-over-role": "warn",
+    "jsx-a11y/no-static-element-interactions": "warn",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "warn",
+    "jsx-a11y/click-events-have-key-events": "warn"
+  }
+}

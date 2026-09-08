@@ -1,0 +1,281 @@
+/*
+ * The brand layer.
+ *
+ * Loaded last. It holds the things that make the interface Hayat Beauty's —
+ * the identity type, the one authored motion, the vision card — and nothing
+ * that belongs to a component. Surfaces (app.css, admin.css, analytics.css)
+ * own layout; ui.css owns the primitives; globals.css owns the tokens.
+ *
+ * Direction: the shop's own world, not a costume beside it. Fixel on the
+ * headings, the beam spent on one thing per screen, chrome only on the mark.
+ */
+
+/* Numbers are data here — prices, quantities, percentages — and data that does
+ * not line up in a column is data nobody scans. */
+.price,
+.qty,
+.total,
+.amount,
+td {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Fixel's tabular figures come with a slashed zero and a barred seven — the
+ * foundry's way of telling the two sets apart, and on a price it reads as a
+ * typo. Display-face numbers are never in a column, so they take the default
+ * figures; Inter keeps `tnum` in tables, where alignment is the point. */
+.an-tile-value,
+.an-tile-value.tabular,
+.an-tile-of,
+.an-big,
+.an-big.tabular,
+.an-budget-num,
+.an-budget-num.tabular,
+.source-stat strong,
+.diary-trend-value,
+.diary-routine-total strong,
+.diary-routine-total strong .tabular,
+.diary-step-no,
+.cart-total strong,
+.cart-total strong .tabular,
+.pcard-price,
+.pcard-price .tabular {
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+}
+
+/* ---- Identity type ------------------------------------------------------ */
+
+.brand-name,
+.topbar-title,
+.admin-title,
+.panel > h2,
+.cart-title,
+.auth h1,
+.auth-title {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.015em;
+}
+
+.topbar-title {
+  font-size: var(--text-md);
+}
+
+/* The analytics pages title themselves with this; it is the same page title
+ * the primitive pages draw with `.admin-head h1`, and reads at the same size. */
+.admin-title {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.auth h1,
+.auth-title {
+  font-size: var(--text-2xl);
+}
+
+.brand-name {
+  font-size: var(--text-lg);
+}
+
+/* ---- Generic state pills ------------------------------------------------
+ * State reads as shape as well as colour, so a queue is scannable without
+ * reading every row and without relying on hue alone. `.badge` itself lives in
+ * ui.css; these are the aliases older markup still uses. */
+.status,
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0.65em;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.01em;
+}
+
+.status::before,
+.pill::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 24%, transparent);
+}
+
+.status-warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 24%, transparent);
+}
+
+.status-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+
+/* ---- Motion -------------------------------------------------------------
+ *
+ * One authored moment: an answer arriving. Everything else is a state change
+ * with a duration, which is not the same thing as an animation.
+ */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.turn.assistant,
+.turn-assistant,
+.message.assistant,
+.plan,
+.cart,
+.vision {
+  animation: rise var(--slow) var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn.assistant,
+  .turn-assistant,
+  .message.assistant,
+  .plan,
+  .cart,
+  .vision {
+    animation: none;
+  }
+}
+
+/* ---- Vision result ------------------------------------------------------
+ *
+ * Read / have / offered instead — three groups, never merged. The whole value
+ * of the feature is that a buyer can tell which is which.
+ */
+
+/* The chat column owns the width and the centring — a card that sets its own
+ * is one that has escaped the transcript. */
+.vision {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.vision-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.vision-head h3 { font-size: var(--text-md); }
+.vision-head .btn-ghost { margin-left: auto; }
+
+.vision-kind {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.vision-notes,
+.vision-empty { font-size: var(--text-sm); color: var(--text-muted); }
+
+.vision-match {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.vision-match > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+
+.vision-match h4 { font-size: var(--text-base); font-weight: var(--weight-semibold); }
+
+.vision-meta {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.vision-actives { font-size: var(--text-sm); color: var(--text-muted); }
+
+.vision-doubt {
+  font-size: var(--text-sm);
+  color: var(--warn);
+}
+
+.vision-group { display: grid; gap: var(--space-2); }
+
+.vision-item {
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+  align-items: baseline;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.vision-item-name { display: block; font-size: var(--text-base); }
+
+.vision-item-why {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: var(--leading-normal);
+}
+
+.vision-item-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
+.vision-stock { font-size: var(--text-xs); color: var(--ok); }
+.vision-stock--out { color: var(--text-faint); }
+
+/* A refusal is not an error state. It is the assistant declining to guess,
+ * and it should read as a considered answer rather than as a failure. */
+.vision-notice {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.vision-notice--refusal {
+  color: var(--text);
+  background: var(--accent-soft);
+}

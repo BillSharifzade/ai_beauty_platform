@@ -1,0 +1,30 @@
+# Development stack: source is mounted and Next runs its dev server, so edits
+# are picked up without rebuilding the image.
+#   docker compose -f docker-compose.dev.yaml up
+networks:
+  beauty-ai:
+    name: beauty-ai
+    external: true
+
+services:
+  web:
+    image: node:24-alpine
+    container_name: beauty-ai-web-dev
+    working_dir: /app
+    command: sh -c "npm ci --no-audit --no-fund && npm run dev"
+    ports:
+      - "${WEB_PORT:-3020}:3020"
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://api:8520}
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Bind mounts on Windows do not deliver inotify events to the container.
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - .:/app
+      # Keep container-built node_modules out of the host bind mount.
+      - web_node_modules:/app/node_modules
+    networks:
+      - beauty-ai
+
+volumes:
+  web_node_modules:
