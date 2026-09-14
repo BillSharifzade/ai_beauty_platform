@@ -2,76 +2,65 @@
 
 import { useEffect, useState } from "react";
 import { MoonIcon, SunIcon } from "@/components/icons";
-import { readTheme, resolvedTheme, setTheme, THEME_EVENT, type Theme } from "@/lib/theme";
+import { readTheme, setTheme, THEME_EVENT, type Theme } from "@/lib/theme";
 
 const order: Theme[] = ["system", "light", "dark"];
 const labels: Record<Theme, string> = {
-  system: "как в системе",
-  light: "светлая",
-  dark: "тёмная",
+  system: "Как в системе",
+  light: "Светлая",
+  dark: "Тёмная",
 };
 
+/** The «auto» glyph: half sun, half moon. */
+function AutoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M12 7.5v9" />
+      <path d="M12 7.5a4.5 4.5 0 0 1 0 9" fill="currentColor" stroke="none" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </svg>
+  );
+}
+
 /**
- * The theme control.
+ * The one theme control, the same everywhere: three segments — as in the
+ * system, light, dark — and the chosen one is always visible. It reads the
+ * stored choice after mount, never during render, so the server and the
+ * first client paint agree.
  *
- * Two shapes: a segmented row with the three choices where there is room
- * (settings, the admin rail), and one icon button that cycles through them
- * where there is not (a top bar). Both read the stored choice after mount,
- * never during render, so the server and the first client paint agree.
+ * It replaced two shapes (a cycling icon button and a labelled row): the
+ * button showed the resolved colour, not the choice, so its first press on a
+ * light system — «as in the system» → «light» — changed nothing on screen.
  */
-export function ThemeToggle({
-  compact = false,
-  size = "md",
-}: {
-  compact?: boolean;
-  size?: "sm" | "md";
-}) {
+export function ThemeToggle({ size = "md" }: { size?: "sm" | "md" }) {
   const [theme, setState] = useState<Theme>("system");
-  const [resolved, setResolved] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    const sync = () => {
-      const t = readTheme();
-      setState(t);
-      setResolved(resolvedTheme(t));
-    };
+    const sync = () => setState(readTheme());
     sync();
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
     window.addEventListener(THEME_EVENT, sync);
-    mq.addEventListener("change", sync);
-    return () => {
-      window.removeEventListener(THEME_EVENT, sync);
-      mq.removeEventListener("change", sync);
-    };
+    return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
-
-  if (compact) {
-    const next: Theme = order[(order.indexOf(theme) + 1) % order.length] ?? "system";
-    return (
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm btn-icon theme-toggle"
-        onClick={() => setTheme(next)}
-        aria-label={`Тема: ${labels[theme]}. Переключить: ${labels[next]}`}
-        title={`Тема: ${labels[theme]}`}
-        data-theme-choice={theme}
-      >
-        {resolved === "dark" ? <MoonIcon /> : <SunIcon />}
-      </button>
-    );
-  }
 
   return (
     <div
-      className={size === "sm" ? "segmented segmented--sm theme-seg" : "segmented theme-seg"}
-      role="group"
+      className={size === "sm" ? "theme-seg theme-seg--sm" : "theme-seg"}
+      role="radiogroup"
       aria-label="Тема оформления"
+      data-theme-choice={theme}
     >
       {order.map((t) => (
-        <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
-          {t === "light" && <SunIcon />}
-          {t === "dark" && <MoonIcon />}
-          {t === "system" ? "Авто" : t === "light" ? "Светлая" : "Тёмная"}
+        <button
+          key={t}
+          type="button"
+          role="radio"
+          aria-checked={theme === t}
+          aria-label={labels[t]}
+          title={labels[t]}
+          onClick={() => setTheme(t)}
+        >
+          {t === "system" ? <AutoIcon /> : t === "light" ? <SunIcon /> : <MoonIcon />}
         </button>
       ))}
     </div>

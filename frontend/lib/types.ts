@@ -56,6 +56,9 @@ export interface PlanItem {
   image_url?: string;
   /** The picked product's price, so the card says what the sentence says. */
   price?: number;
+  /** Why this product and not the next one, in the assistant's words —
+   *  «матирует, салициловая кислота под поры». Only on care positions. */
+  reason?: string;
 }
 
 export interface PlanView {
@@ -147,6 +150,9 @@ export interface CartItem {
   options: CartOption[];
   total: string;
   issue?: string;
+
+  /** Why the position sits in another shop than the list was built for. */
+  note?: string;
 }
 
 export interface Alternative {
@@ -391,6 +397,8 @@ export interface CatalogueProduct {
    * this is the only column a person owns.
    */
   ingredients?: string;
+  /** How long it lasts and keeps: the shop\'s numbers and the effective ones. */
+  lifecycle?: ProductLifecycleInfo;
 }
 
 export interface CatalogueResponse {
@@ -917,6 +925,10 @@ export interface SkinProfile {
   /** Ingredients to leave out, by INCI. Binding, not a preference. */
   avoid_inci: string[];
   budget?: number;
+  /** The cycle, opt-in only. */
+  cycle_opt_in?: boolean;
+  cycle_length?: number;
+  cycle_last_on?: string;
 }
 
 /** One day, as reported. Each axis is 1–5; an absent axis was not answered. */
@@ -969,6 +981,8 @@ export interface RoutineStep {
   guide?: StepGuide;
   /** Days the jar lasts at this step's dose and rhythm; 0 when unknown. */
   days_supply?: number;
+  /** The shop's own guide for the product, when written. */
+  product_guide?: ProductGuide;
 }
 
 export type RoutineTime = "morning" | "evening" | "makeup";
@@ -1063,6 +1077,13 @@ export interface Weather {
   code: number;
   text: string;
   fetched_at: string;
+  /** WHO level of the day's peak and what it means for skin. */
+  uv_level?: "low" | "moderate" | "high" | "very_high" | "extreme" | string;
+  uv_advice?: string;
+  /** Hours with UV ≥ 3 today, «11:00–17:00». */
+  uv_hours?: string;
+  stale?: boolean;
+  source?: string;
 }
 
 export interface Tip {
@@ -1101,6 +1122,8 @@ export interface SkinContext {
   today?: string;
   rhythm?: Rhythm;
   flags?: DayFlag[];
+  season?: Season;
+  cycle?: CyclePhase | null;
 }
 
 export interface ReminderSettings {
@@ -1310,4 +1333,523 @@ export interface OnlineChannel {
   repeat: { bucket: string; customers: number; sum: number }[];
   abc?: OnlineABC | null;
   loaded_at?: string;
+}
+
+/** One chip under an empty chat: what people ask, or what this person's own data suggests. */
+export interface Suggestion {
+  text: string;
+  kind: "popular" | "personal" | "default";
+}
+
+export interface PromptStat {
+  text: string;
+  hits: number;
+}
+
+export interface PromptMiss {
+  prompt: string;
+  hits: number;
+  first_seen_at?: string;
+  last_seen_at?: string;
+}
+
+/** A product a person bought that is about to run out or has gone off. */
+export interface LifecycleDue {
+  id: number;
+  product_id: number;
+  ext_id: string;
+  name: string;
+  brand?: string;
+  image_url?: string;
+  price: number;
+  in_stock: boolean;
+  bought_at: string;
+  ends_on: string;
+  expires_on: string;
+  status: "ending" | "expired" | string;
+  basis: "personal" | "product" | "step" | "default" | string;
+  usage_days: number;
+  days_left: number;
+  step?: string;
+  step_ru?: string;
+  summary?: string;
+}
+
+export interface LifecycleAnswer {
+  answer: "ended" | "still" | "never";
+  session_id?: number;
+  cart_id?: number;
+  item_id?: number;
+  product?: string;
+  message: string;
+}
+
+export interface Notification {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+  read_at?: string;
+  acted_at?: string;
+}
+
+export interface LifecycleDefault {
+  step: string;
+  step_ru?: string;
+  usage_days: number;
+  shelf_life_days: number;
+}
+
+export interface ProductLifecycleInfo {
+  usage_days?: number;
+  shelf_life_days?: number;
+  effective_usage: number;
+  effective_shelf: number;
+  step?: string;
+  step_ru?: string;
+}
+
+export interface ClientCard {
+  lang?: "ru" | "tg";
+  family?: string[];
+  skin_type?: string;
+  concerns?: string[];
+  avoid?: string[];
+  budget?: number;
+  routine?: string[];
+  brands?: string[];
+  recent_purchases?: string[];
+  buys?: string[];
+  running_out?: string[];
+  notes?: string[];
+  purchases: number;
+  chats: number;
+  memory_enabled: boolean;
+  since?: string;
+  streak?: number;
+}
+
+export interface ClientNote {
+  id: number;
+  note: string;
+  source: string;
+  created_at: string;
+}
+
+export interface ClientPurchase {
+  name: string;
+  brand?: string;
+  price: number;
+  qty: number;
+  sold_at: string;
+  product_id: number;
+}
+
+export interface ClientSession {
+  id: number;
+  title: string;
+  stage: string;
+  updated_at: string;
+  messages: number;
+}
+
+export interface Client360 {
+  user_id: number;
+  name?: string;
+  phone: string;
+  customer_ref?: string;
+  role: string;
+  created_at: string;
+  card: ClientCard;
+  card_text: string;
+  notes: ClientNote[];
+  purchases: ClientPurchase[];
+  sessions: ClientSession[];
+  lifecycle: LifecycleDue[];
+  points: number;
+  checks_30d: number;
+  events_30d: number;
+}
+
+export interface SlowRow {
+  product_id: number;
+  name: string;
+  brand?: string;
+  kind?: string;
+  domain?: string;
+  stock: number;
+  price: number;
+  silent_days: number;
+  discount_pct: number;
+  status: string;
+  held?: string;
+}
+
+export interface SlowMovers {
+  mode: "off" | "shadow" | "active" | string;
+  days: number;
+  rows: SlowRow[];
+}
+
+export interface Recommendation {
+  product_id: number;
+  ext_id: string;
+  name: string;
+  brand?: string;
+  price: number;
+  image_url?: string;
+  step?: string;
+  step_ru?: string;
+  summary?: string;
+  kind: "completes" | "brand" | "together" | string;
+  reason: string;
+}
+
+export interface GuideStep {
+  title: string;
+  text: string;
+}
+
+export interface GuideMedia {
+  file_id?: string;
+  kind: "image" | "video" | "pdf" | string;
+  url: string;
+  caption?: string;
+}
+
+export interface ProductGuide {
+  ext_id?: string;
+  title: string;
+  body: string;
+  steps: GuideStep[];
+  media: GuideMedia[];
+  updated_at?: string;
+  generic?: boolean;
+}
+
+export interface AxisProgress {
+  axis: string;
+  label: string;
+  before: number;
+  after: number;
+  before_n: number;
+  after_n: number;
+  delta: number;
+  direction: "improved" | "worsened" | "same" | "unknown" | string;
+  lower_is_better: boolean;
+}
+
+export interface Progress {
+  since?: string;
+  since_what?: string;
+  days: number;
+  axes: AxisProgress[];
+  entries: number;
+  adherence: number;
+  checks: number;
+  check_slots: number;
+  streak: number;
+  products_in_routine: number;
+  products_finished: number;
+  enough_data: boolean;
+}
+
+export interface RoutineDraftStep {
+  kind: string;
+  product_id?: number;
+  days_of_week: number[];
+  note?: string;
+  /** For the editor's own display only. */
+  name?: string;
+  price?: number;
+  image_url?: string;
+}
+
+/* ---- 2026-09-10: the roadmap's ideas -------------------------------------- */
+
+export interface SkinPhoto {
+  id: number;
+  taken_on: string;
+  label: "checkin" | "before" | "after";
+  file_id: string;
+  note?: string;
+  url: string;
+}
+
+export interface Correlation {
+  flag: string;
+  label: string;
+  axis: string;
+  axis_ru: string;
+  with: number;
+  without: number;
+  delta: number;
+  n_with: number;
+  n_without: number;
+  honest: string;
+}
+
+export interface CheaperOption {
+  product_id: number;
+  name: string;
+  price: number;
+  monthly: number;
+  shared_actives: string[];
+  note: string;
+}
+
+export interface CostStep {
+  step_no: number;
+  kind: string;
+  time_of_day: RoutineTime;
+  product_id: number;
+  name: string;
+  price: number;
+  days_supply: number;
+  monthly: number;
+  assumed: boolean;
+  cheaper?: CheaperOption;
+}
+
+export interface RoutineCost {
+  steps: CostStep[];
+  monthly: number;
+  possible_saving: number;
+}
+
+export interface GlossaryItem {
+  inci: string;
+  name: string;
+  why: string;
+  how?: string;
+  conflicts?: string[];
+  strong: boolean;
+  in: string[];
+}
+
+export interface TimelineItem {
+  id: number;
+  product_id: number;
+  name: string;
+  brand?: string;
+  image_url?: string;
+  bought_at: string;
+  ends_on: string;
+  expires_on: string;
+  days_left: number;
+  status: string;
+  basis: string;
+  step?: string;
+}
+
+export interface Challenge {
+  id: number;
+  title: string;
+  text: string;
+  rule: "streak" | "entries" | "checks";
+  target: number;
+  points: number;
+  starts_on: string;
+  ends_on: string;
+  joined: boolean;
+  progress: number;
+  completed: boolean;
+  awarded: boolean;
+}
+
+export interface FamilyMember {
+  id: number;
+  name: string;
+  relation: string;
+  age_group: string;
+  skin_type: string;
+  concerns: string[];
+  avoid_inci: string[];
+  note: string;
+}
+
+export interface PriceAlert {
+  id: number;
+  product_id: number;
+  name: string;
+  image_url?: string;
+  price_at: number;
+  price_now: number;
+  created_at: string;
+  fired_at?: string;
+}
+
+export interface Season {
+  key: "winter" | "summer" | "mid";
+  title: string;
+  why: string;
+}
+
+export interface CyclePhase {
+  phase: string;
+  phase_ru: string;
+  day: number;
+  tip: string;
+}
+
+/* Admin: the boards. */
+export interface DeadStockRow {
+  product_id: number;
+  name: string;
+  brand?: string;
+  kind?: string;
+  stock: number;
+  price: number;
+  unit_cost: number;
+  silent_days: number;
+  discount_pct: number;
+  kind_rate_per_day: number;
+  expected_sold_30d: number;
+  recovered: number;
+  at_risk: number;
+}
+export interface DeadStock {
+  mode: string;
+  rows: DeadStockRow[];
+  positions: number;
+  units: number;
+  value_at_cost: number;
+  value_at_price: number;
+  recovered_if_on: number;
+  method: string;
+}
+export interface GapCell {
+  step: string;
+  step_ru: string;
+  skin_type: string;
+  in_stock: number;
+  total: number;
+}
+export interface Gaps {
+  steps: string[];
+  skin_types: string[];
+  cells: GapCell[];
+  holes: GapCell[];
+}
+export interface LeadTime {
+  supplier_id: number;
+  name: string;
+  current_days: number;
+  learned_days: number;
+  stddev_days: number;
+  n: number;
+}
+export interface ElasticityRow {
+  kind: string;
+  n: number;
+  elasticity: number;
+  units_before_per_day: number;
+  units_after_per_day: number;
+  note: string;
+}
+export interface Dialogue {
+  session_id: number;
+  user_id: number;
+  phone: string;
+  title: string;
+  kind: "refusal" | "dropoff" | "vote";
+  vote?: number;
+  note?: string;
+  snippet: string;
+  at: string;
+}
+export interface CardRow {
+  ext_id: string;
+  name: string;
+  brand?: string;
+  shop_type?: string;
+  step: string;
+  kind: string;
+  skin_types: string[];
+  is_decorative: boolean;
+  confidence: number;
+  verified: boolean;
+  summary: string;
+  reason: string;
+  image_url?: string;
+}
+export interface Variant {
+  ext_id: string;
+  name: string;
+  volume_ml?: number;
+  shade?: string;
+  price: number;
+  stock: number;
+}
+export interface VariantFamily {
+  family: string;
+  brand?: string;
+  items: Variant[];
+  price_min: number;
+  price_max: number;
+  stock: number;
+}
+export interface BrandRow {
+  brand: string;
+  skus: number;
+  in_stock: number;
+  revenue_30d: number;
+  units_30d: number;
+  avg_price: number;
+}
+export interface BrandProduct {
+  ext_id: string;
+  name: string;
+  price: number;
+  old_price?: number;
+  image_url?: string;
+  stock_by_shop: Record<string, number>;
+  history: { at: string; price: number }[];
+}
+export interface BrandDetail {
+  brand: string;
+  shops: string[];
+  products: BrandProduct[];
+}
+export interface Promotion {
+  id: number;
+  title: string;
+  kind: "two_for_one" | "percent";
+  brand: string;
+  step: string;
+  percent: number;
+  starts_on: string;
+  ends_on: string;
+  segment: Record<string, unknown>;
+  status: "draft" | "active" | "ended";
+  sent_at?: string;
+  sent_count: number;
+  audience: number;
+}
+export interface TillReceipt {
+  id: number;
+  sold_at: string;
+  total: number;
+  shop: string;
+  customer_ref?: string;
+  customer?: { user_id: number; name: string; phone: string; ending: { name: string; ends_on: string; status: string; days_left: number }[] };
+  lines: { product_id: number; name: string; qty: number; unit_price: number }[];
+}
+export interface Anomaly {
+  kind: string;
+  day: string;
+  units: number;
+  expected: number;
+  z: number;
+  direction: "spike" | "drop";
+}
+
+/** The gift and the pickup slot, chosen at confirmation. */
+export interface CartOptions {
+  gift_wrap?: boolean;
+  gift_card?: string;
+  pickup_source?: string;
+  pickup_slot?: string;
 }

@@ -5,6 +5,7 @@ import (
 	"beauty-ai/internal/db/sqlc"
 	"beauty-ai/internal/dto"
 	"beauty-ai/internal/planner"
+	"beauty-ai/internal/profile"
 	"beauty-ai/internal/refresh"
 	"beauty-ai/internal/retrieve"
 	"beauty-ai/internal/source"
@@ -52,6 +53,12 @@ type resolvedItem struct {
 	src     source.Source
 	chosen  *sqlc.PriceCandidatesRow
 	options []sqlc.PriceCandidatesRow
+
+	// viaCard says the position was answered from the product cards, which
+	// is what makes it the chooser's business; reason is the chooser's one
+	// line about the pick, empty until it has spoken.
+	viaCard bool
+	reason  string
 }
 
 // pinnedProduct is a position the assistant has already named, resolved to that
@@ -127,13 +134,37 @@ func (s *Service) resolveIn(
 	src source.Source,
 	item dto.SearchItem,
 ) (resolvedItem, error) {
-	candidates, err := s.candidatesFor(ctx, src.ID, src.ExcludeRx, item, priceCandidates)
+	candidates, pick, viaCard, err := s.candidatesWithPick(ctx, src.ID, src.ExcludeRx, item, priceCandidates)
 	if err != nil {
 		return resolvedItem{}, err
 	}
 
+	// The chooser's word from the turn the card was drawn: nothing on the
+	// shelf fits, or this bottle — when it is still on the shelf. Either way
+	// the approval assembles what the card showed rather than choosing again.
+	if item.Pick == pickNone {
+		_, options := pickForRequest(item, candidates)
+		return resolvedItem{item: item, src: src, options: options, viaCard: viaCard, reason: item.Reason}, nil
+	}
+	reason := ""
+	if item.Pick > 0 {
+		for i := range candidates {
+			if candidates[i].ID == item.Pick {
+				pick = i
+				reason = item.Reason
+				break
+			}
+		}
+	}
+	if pick >= 0 && pick < len(candidates) {
+		return resolvedItem{
+			item: item, src: src, chosen: &candidates[pick],
+			options: showOptions(candidates, pick), viaCard: viaCard, reason: reason,
+		}, nil
+	}
+
 	chosen, options := pickForRequest(item, candidates)
-	return resolvedItem{item: item, src: src, chosen: chosen, options: options}, nil
+	return resolvedItem{item: item, src: src, chosen: chosen, options: options, viaCard: viaCard}, nil
 }
 
 // resolveItems places every position in the shop that actually stocks it.
@@ -172,8 +203,10 @@ func (s *Service) resolveItems(
 		}
 
 		// The preferred shop sells the thing under its own name: nothing
-		// another shop offers can be a better answer, so stop looking.
-		if !namedMatch(best) {
+		// another shop offers can be a better answer, so stop looking. Nor
+		// is a position the chooser left open re-filled from another shop:
+		// «ничего не подошло» was said about the cards, not about the branch.
+		if !namedMatch(best) && best.item.Pick != pickNone {
 			for _, shop := range shops {
 				if shop.ID == preferred.ID {
 					continue
@@ -220,6 +253,23 @@ func (s *Service) resolveWithinBudget(
 		return nil, "", err
 	}
 
+	// The chooser reads the cards of what the shelf ranked and settles each
+	// care position once, on the turn the card is drawn. Its picks — and the
+	// shelf's own, where it did not speak — are written into the plan, so
+	// the approval, which resolves this same plan again, assembles the
+	// bottles the card showed. A plan that already carries picks is that
+	// approval, and is left alone.
+	rejected := ""
+	if !hasPicks(plan.Items) {
+		rejected = s.choose(ctx, plan, resolved)
+		// The set as chemistry: actives that must not be layered and strong
+		// actives that must not be doubled are re-picked here, before the
+		// picks are frozen, so the card and the basket both show the set
+		// that passed. See harmonise.
+		rejected = joinSentences(rejected, s.harmonise(ctx, plan, resolved))
+		freezePicks(plan, resolved)
+	}
+
 	// Which language to say it in, read off the plan rather than the
 	// conversation: the goal and the note are the model's own words in the
 	// buyer's language, and they are what travels with a stored list into the
@@ -243,7 +293,31 @@ func (s *Service) resolveWithinBudget(
 			zap.Float64("budget", plan.Budget), zap.Bool("gift", gift),
 			zap.String("goal", plan.Goal))
 	}
-	return resolved, told, nil
+	return resolved, joinSentences(rejected, told), nil
+}
+
+// hasPicks reports whether the chooser has already spoken about this plan.
+func hasPicks(items []dto.SearchItem) bool {
+	for _, it := range items {
+		if it.Pick != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// freezePicks writes the shelf's own choice into every card-answered position
+// the chooser left alone, so a failed or silent chooser still leaves a plan
+// the approval resolves the same way the card did.
+func freezePicks(plan *planner.Plan, resolved []resolvedItem) {
+	for i := range resolved {
+		if i >= len(plan.Items) || !resolved[i].viaCard || plan.Items[i].Pick != 0 {
+			continue
+		}
+		if resolved[i].chosen != nil {
+			plan.Items[i].Pick = resolved[i].chosen.ID
+		}
+	}
 }
 
 // namedMatch reports whether the position was found under its own name rather
@@ -331,6 +405,11 @@ type boughtProduct struct {
 	// the products as much as by reading their names.
 	ID       int64
 	ImageURL string
+
+	// Reason is the chooser's line about why this bottle and not the next
+	// one — «матирует, салициловая кислота под поры» — printed after the
+	// price on the card. Empty for every position the chooser did not read.
+	Reason string
 }
 
 // boughtFrom reduces a chosen candidate to the four fields a sentence names it
@@ -504,6 +583,13 @@ func (s *Service) preselected(
 		if product == nil {
 			out.ByItem = append(out.ByItem, nil)
 			continue
+		}
+		if entry.reason != "" {
+			// A copy: the basket's own line, when the position lands on one,
+			// is shared with the index and must not grow a reason of its own.
+			withReason := *product
+			withReason.Reason = entry.reason
+			product = &withReason
 		}
 		out.ByItem = append(out.ByItem, product)
 
@@ -1265,18 +1351,125 @@ func (s *Service) candidatesFor(
 	item dto.SearchItem,
 	limit int32,
 ) ([]sqlc.PriceCandidatesRow, error) {
-	// The buyer's own spelling first.
-	//
-	// A position named by brand or by product name — «vivene sabo помада»,
-	// «раунд лаб тонер» — goes through the retriever, which knows the brand
-	// list by similarity and the names in both scripts. The full-text search
-	// below matches words exactly, and a brand a buyer has only ever heard is
-	// rarely spelled the way the catalogue spells it.
+	rows, _, _, err := s.candidatesWithPick(ctx, source, excludeRx, item, limit)
+	return rows, err
+}
+
+// oneOfEachName collapses rows that are the same product listed twice.
+//
+// The shop lists a good again when it is re-stocked from another supplier,
+// and the two rows differ only in price: «CERAVE resurfacing retinol serum»
+// at 248 and at 348. Shown side by side they read as a choice that is not
+// one, and averaged they skew the price the shelf picks by. The first row
+// of a name wins — the lists arrive ordered by relevance and then price, so
+// that is the better-ranked or the cheaper one — and a row with stock wins
+// over one without. Sizes are not collapsed: a repeated name that differs
+// by volume carries the volume in it (see hbshop.Catalogue), so the two are
+// two names.
+func oneOfEachName(rows []sqlc.PriceCandidatesRow) []sqlc.PriceCandidatesRow {
+	if len(rows) < 2 {
+		return rows
+	}
+	at := make(map[string]int, len(rows))
+	out := make([]sqlc.PriceCandidatesRow, 0, len(rows))
+	for _, r := range rows {
+		key := strings.ToLower(strings.Join(strings.Fields(r.Name), " "))
+		if i, seen := at[key]; seen {
+			if out[i].Stock <= 0 && r.Stock > 0 {
+				out[i] = r
+			}
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, r)
+	}
+	return out
+}
+
+// candidatesWithPick is candidatesFor with two more answers: which row the
+// shelf itself would choose, or -1 when that is left to pickForRequest, and
+// whether the rows came from the product cards.
+//
+// The readings run from the most specific to the least, and the first that
+// answers wins:
+//
+//  1. a position that names a maker or a product goes through the retriever,
+//     which knows the brand list by similarity and the names in both scripts;
+//  2. a step of a face routine is answered from the cards, ordered by how
+//     well each product fits the skin and the concerns the position carries;
+//  3. the name by prefix, then by the words of the request and the words the
+//     shop files the same kind under;
+//  4. last, the name by similarity — the one reading that survives a misspelt
+//     kind, and kept last because at 0.6 it also reads «тонирующий» as
+//     «тоник» and «сыворотка для волос» as «сыворотка для лица», which is how
+//     a routine came back with a foundation and a hair serum in it.
+func (s *Service) candidatesWithPick(
+	ctx context.Context,
+	source int16,
+	excludeRx bool,
+	item dto.SearchItem,
+	limit int32,
+) ([]sqlc.PriceCandidatesRow, int, bool, error) {
+	rows, pick, viaCard, err := s.rankedCandidates(ctx, source, excludeRx, item, limit)
+	if err != nil || len(rows) < 2 {
+		return rows, pick, viaCard, err
+	}
+	// The pick survives the collapse by identity, not by index.
+	var pickID int64
+	if pick >= 0 && pick < len(rows) {
+		pickID = rows[pick].ID
+	}
+	rows = oneOfEachName(rows)
+	pick = -1
+	for i := range rows {
+		if pickID != 0 && rows[i].ID == pickID {
+			pick = i
+			break
+		}
+	}
+	if pickID != 0 && pick < 0 && viaCard {
+		// The picked row was the duplicate that lost: choose again among what
+		// is left, the same way the cards did.
+		pick = 0
+	}
+	return rows, pick, viaCard, nil
+}
+
+// rankedCandidates is candidatesWithPick before duplicates are collapsed.
+func (s *Service) rankedCandidates(
+	ctx context.Context,
+	source int16,
+	excludeRx bool,
+	item dto.SearchItem,
+	limit int32,
+) ([]sqlc.PriceCandidatesRow, int, bool, error) {
 	named := strings.TrimSpace(item.Brand + " " + item.Query)
-	if named, err := s.namedCandidates(ctx, source, excludeRx, named, limit); err != nil {
-		s.log.Warn("named candidates", zap.Error(err))
-	} else if len(named) > 0 {
-		return named, nil
+
+	if namesProduct(item) {
+		rows, err := s.namedCandidates(ctx, source, excludeRx, named, limit)
+		if err != nil {
+			s.log.Warn("named candidates", zap.Error(err))
+		} else if len(rows) > 0 {
+			return rows, -1, false, nil
+		}
+	}
+
+	if ask := profile.Read(item.Query); ask.IsCare() {
+		rows, pick, err := s.profileCandidates(ctx, source, excludeRx, item, ask, limit)
+		if err != nil {
+			s.log.Warn("card candidates", zap.Error(err))
+		} else if len(rows) > 0 {
+			return rows, pick, true, nil
+		}
+	} else if !namesProduct(item) {
+		// A kind the step tables do not know: the cards by meaning, grounded
+		// by the words of the request.
+		rows, err := s.semanticCandidates(ctx, source, excludeRx, item, limit)
+		if err != nil {
+			s.log.Warn("semantic candidates", zap.Error(err))
+		} else if len(rows) > 0 {
+			return rows, 0, true, nil
+		}
 	}
 
 	prefixed, err := s.store.PriceCandidatesByPrefix(ctx, sqlc.PriceCandidatesByPrefixParams{
@@ -1288,14 +1481,14 @@ func (s *Service) candidatesFor(
 		RowLimit:  limit,
 	})
 	if err != nil {
-		return nil, apperr.Internal("failed to read prefix candidates", err)
+		return nil, -1, false, apperr.Internal("failed to read prefix candidates", err)
 	}
 	if len(prefixed) > 0 {
 		out := make([]sqlc.PriceCandidatesRow, 0, len(prefixed))
 		for _, r := range prefixed {
 			out = append(out, sqlc.PriceCandidatesRow(r))
 		}
-		return out, nil
+		return out, -1, false, nil
 	}
 
 	// The request under its own word and under the words the shop may file
@@ -1314,32 +1507,42 @@ func (s *Service) candidatesFor(
 		RowLimit:     limit,
 	})
 	if err != nil {
-		return nil, apperr.Internal("failed to read price candidates", err)
+		return nil, -1, false, apperr.Internal("failed to read price candidates", err)
 	}
 	if len(exact) > 0 {
-		return exact, nil
+		return exact, -1, false, nil
 	}
 
-	if len(item.Synonyms) == 0 {
-		return nil, nil
+	if len(item.Synonyms) > 0 {
+		widened, err := s.store.PriceCandidates(ctx, sqlc.PriceCandidatesParams{
+			Source:    source,
+			ExcludeRx: excludeRx,
+			Domain:    dto.NormaliseDomain(item.Domain),
+			Terms:     append(terms, item.Synonyms...),
+			// Concepts stay tied to what was actually asked for: a synonym widens
+			// the names searched, never the group.
+			ConceptTerms: []string{item.Query},
+			SkinType:     item.SkinType,
+			Fragrance:    item.Fragrance,
+			RowLimit:     limit,
+		})
+		if err != nil {
+			return nil, -1, false, apperr.Internal("failed to read price candidates", err)
+		}
+		if len(widened) > 0 {
+			return widened, -1, false, nil
+		}
 	}
 
-	widened, err := s.store.PriceCandidates(ctx, sqlc.PriceCandidatesParams{
-		Source:    source,
-		ExcludeRx: excludeRx,
-		Domain:    dto.NormaliseDomain(item.Domain),
-		Terms:     append(terms, item.Synonyms...),
-		// Concepts stay tied to what was actually asked for: a synonym widens
-		// the names searched, never the group.
-		ConceptTerms: []string{item.Query},
-		SkinType:     item.SkinType,
-		Fragrance:    item.Fragrance,
-		RowLimit:     limit,
-	})
-	if err != nil {
-		return nil, apperr.Internal("failed to read price candidates", err)
+	if !namesProduct(item) {
+		rows, err := s.namedCandidates(ctx, source, excludeRx, named, limit)
+		if err != nil {
+			s.log.Warn("named candidates", zap.Error(err))
+		} else if len(rows) > 0 {
+			return rows, -1, false, nil
+		}
 	}
-	return widened, nil
+	return nil, -1, false, nil
 }
 
 // namedCandidates answers a position that names a brand or a product.
@@ -1680,6 +1883,11 @@ type storedOption struct {
 	OldPrice       *decimal.Decimal `json:"old_price,omitempty"`
 	DiscountPct    int32            `json:"discount_pct,omitzero"`
 	DiscountReason string           `json:"discount_reason,omitempty"`
+
+	// From is the sentence a position moved to another shop carries — why it
+	// is there. Stored on every option of that position, because the options
+	// column is the one place a position keeps anything of its own.
+	From string `json:"from,omitempty"`
 }
 
 // markdownOf reads the expiry discount off a candidate row.
@@ -1747,6 +1955,13 @@ func cardActives(raw []byte) []dto.CardActive {
 }
 
 func (s *Service) encodeOptions(rows []sqlc.PriceCandidatesRow) []byte {
+	return s.encodeOptionsFrom(rows, "")
+}
+
+// encodeOptionsFrom is encodeOptions for a position moved to another shop:
+// every option carries the sentence saying why it is there, so the card can
+// say it after every reload.
+func (s *Service) encodeOptionsFrom(rows []sqlc.PriceCandidatesRow, from string) []byte {
 	out := make([]storedOption, 0, len(rows))
 	for _, r := range rows {
 		option := storedOption{
@@ -1758,6 +1973,7 @@ func (s *Service) encodeOptions(rows []sqlc.PriceCandidatesRow) []byte {
 			IsRx:     r.IsRx,
 			VolumeML: r.VolumeMl,
 			Actives:  cardActives(r.Actives),
+			From:     from,
 		}
 		if md := markdownOf(r.DiscountPct, r.DiscountUntil, r.ListPrice); md.DiscountPct > 0 {
 			option.OldPrice = md.OldPrice

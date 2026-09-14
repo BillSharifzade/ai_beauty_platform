@@ -18,6 +18,7 @@ import { Explain } from "@/components/Explain";
 import { Thumb } from "@/components/Thumb";
 import { CloseIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { num, plural, shortDate } from "@/lib/format";
+import GlassSurface from "@/components/ui/GlassSurface";
 
 /**
  * Hayat Refresh, from the buyer's side.
@@ -357,7 +358,7 @@ function ProductPicker({
         onBlur={() => setTimeout(() => setOpen(false), 150)}
       />
       {open && list.length > 0 && (
-        <div className="compat-hits" role="listbox">
+        <GlassSurface className="compat-hits" role="listbox" borderRadius={14} backgroundOpacity={0.86} saturation={1.7} displace={8}>
           {list.map((p) => (
             <button
               type="button"
@@ -377,7 +378,7 @@ function ProductPicker({
               </span>
             </button>
           ))}
-        </div>
+        </GlassSurface>
       )}
     </div>
   );

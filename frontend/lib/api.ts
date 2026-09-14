@@ -4,6 +4,14 @@ import type {
   AuthResponse,
   Cart,
   CatalogueProduct,
+  Client360,
+  ClientNote,
+  GuideMedia,
+  ProductGuide,
+  Progress,
+  Recommendation,
+  RoutineDraftStep,
+  SlowMovers,
   CatalogueResponse,
   Check,
   ColumnMapping,
@@ -26,8 +34,15 @@ import type {
   OrderDetail,
   OrderRow,
   Overview,
+  LifecycleAnswer,
+  LifecycleDefault,
+  LifecycleDue,
+  Notification,
   ProductBrief,
   ProductHit,
+  PromptMiss,
+  PromptStat,
+  Suggestion,
   RefreshDecision,
   RefreshItemInput,
   RefreshReturn,
@@ -58,6 +73,27 @@ import type {
   UserRole,
   VisionResult,
   RepeatNudge,
+  Correlation,
+  RoutineCost,
+  GlossaryItem,
+  TimelineItem,
+  Challenge,
+  SkinPhoto,
+  FamilyMember,
+  PriceAlert,
+  DeadStock,
+  Gaps,
+  LeadTime,
+  ElasticityRow,
+  Dialogue,
+  CardRow,
+  VariantFamily,
+  BrandRow,
+  BrandDetail,
+  Promotion,
+  TillReceipt,
+  Anomaly,
+  CartOptions,
 } from "./types";
 
 export class RequestError extends Error {
@@ -180,6 +216,48 @@ export const api = {
     request<{ sessions: SessionSummary[] }>("/sessions").then((r) => r.sessions),
 
   createSession: () => request<SessionSummary>("/sessions", post()),
+  /** Slow movers: what the second markdown rule holds, and its switch. */
+  slowMovers: () => request<SlowMovers>("/analytics/markdowns/slow"),
+  setSlowMode: (mode: string, days: number) =>
+    request<SlowMovers>("/analytics/markdowns/slow/mode", post({ mode, days })),
+  /** What to offer this person given what they buy. */
+  recommendations: () =>
+    request<{ items: Recommendation[] }>("/me/recommendations").then((r) => r.items ?? []),
+  /** Everything the app knows about the signed-in person, and the notes. */
+  profile360: () => request<Client360>("/me/profile"),
+  adminProfile360: (userId: number) => request<Client360>(`/admin/users/${userId}/profile`),
+  addNote: (note: string) => request<ClientNote>("/me/notes", post({ note })),
+  adminAddNote: (userId: number, note: string) =>
+    request<ClientNote>(`/admin/users/${userId}/notes`, post({ note })),
+  deleteNote: (id: number) => request<{ ok: boolean }>(`/me/notes/${id}`, { method: "DELETE" }),
+  setMemory: (enabled: boolean) => request<{ ok: boolean }>("/me/settings", put({ memory_enabled: enabled })),
+  /** One line of activity for the analytics (app opened, screen shown); fire and forget. */
+  event: (kind: string, payload?: Record<string, unknown>) =>
+    request<{ ok: boolean }>("/me/events", post({ kind, payload: payload ?? {} })).catch(() => ({ ok: false })),
+  /** What runs out or has gone off, and the answers. */
+  lifecycle: () => request<{ items: LifecycleDue[] }>("/me/lifecycle").then((r) => r.items ?? []),
+  answerLifecycle: (id: number, answer: "ended" | "still" | "never") =>
+    request<LifecycleAnswer>(`/me/lifecycle/${id}/answer`, post({ answer })),
+  notifications: () =>
+    request<{ items: Notification[] }>("/me/notifications").then((r) => r.items ?? []),
+  markNotification: (id: number, action: "read" | "dismiss") =>
+    request<{ ok: boolean }>(`/me/notifications/${id}`, post({ action })),
+  lifecycleDefaults: () =>
+    request<{ items: LifecycleDefault[] }>("/admin/lifecycle/defaults").then((r) => r.items ?? []),
+  setLifecycleDefault: (d: LifecycleDefault) =>
+    request<{ ok: boolean }>(`/admin/lifecycle/defaults/${d.step}`, put(d)),
+  setProductLifecycle: (productId: number, body: { usage_days: number; shelf_life_days: number }) =>
+    request<{ ok: boolean }>(`/admin/products/${productId}/lifecycle`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  rebuildLifecycles: () => request<{ rows: number }>("/admin/lifecycle/rebuild", post()),
+  /** The chips under an empty chat: popular requests and personal ones. */
+  suggestions: () => request<{ items: Suggestion[] }>("/chat/suggestions").then((r) => r.items),
+  /** What people ask the assistant most, for the admin. */
+  adminPrompts: () => request<{ items: PromptStat[] }>("/admin/prompts").then((r) => r.items),
+  promptMisses: () =>
+    request<{ misses: PromptMiss[] }>("/prompt-misses?limit=40").then((r) => r.misses ?? []),
 
   getSession: (id: number) => request<SessionDetail>(`/sessions/${id}`),
 
@@ -247,10 +325,10 @@ export const api = {
   clearCart: (sessionId: number) =>
     request<Cart>(`/sessions/${sessionId}/cart`, { method: "DELETE" }),
 
-  confirmCart: (sessionId: number, redeemPoints = 0) =>
+  confirmCart: (sessionId: number, redeemPoints = 0, options?: CartOptions) =>
     request<ConfirmCartResponse>(
       `/sessions/${sessionId}/cart/confirm`,
-      post({ redeem_points: redeemPoints }),
+      post({ redeem_points: redeemPoints, ...(options ?? {}) }),
     ),
 
   /* ---- Admin ---- */
@@ -491,7 +569,89 @@ export const api = {
       (r) => r.products,
     ),
 
-  skinContext: () => request<SkinContext>("/skin/context"),
+  skinContext: (lat?: number, lon?: number) =>
+    request<SkinContext>(
+      lat !== undefined && lon !== undefined ? `/skin/context?lat=${lat}&lon=${lon}` : "/skin/context",
+    ),
+  /* ---- 2026-09-10: the roadmap's ideas ---- */
+  correlations: () => request<{ items: Correlation[] }>("/skin/correlations").then((r) => r.items),
+  routineCost: () => request<RoutineCost>("/skin/cost"),
+  glossary: () => request<{ items: GlossaryItem[] }>("/skin/glossary").then((r) => r.items),
+  timeline: () => request<{ items: TimelineItem[] }>("/skin/timeline").then((r) => r.items),
+  challenges: () => request<{ items: Challenge[] }>("/skin/challenges").then((r) => r.items),
+  joinChallenge: (id: number) => request<{ items: Challenge[] }>(`/skin/challenges/${id}/join`, post()).then((r) => r.items),
+  deleteSkinEntry: (date: string) => request<{ ok: boolean }>(`/skin/entries/${date}`, { method: "DELETE" }),
+  photos: () => request<{ items: SkinPhoto[] }>("/me/photos").then((r) => r.items),
+  addPhoto: (file: File, takenOn: string, label: SkinPhoto["label"], note = "") => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("taken_on", takenOn);
+    form.append("label", label);
+    form.append("note", note);
+    return upload<SkinPhoto>("/me/photos", form);
+  },
+  deletePhoto: (id: number) => request<{ ok: boolean }>(`/me/photos/${id}`, { method: "DELETE" }),
+  family: () => request<{ items: FamilyMember[] }>("/me/family").then((r) => r.items),
+  saveFamilyMember: (m: Partial<FamilyMember>) =>
+    m.id ? request<FamilyMember>(`/me/family/${m.id}`, put(m)) : request<FamilyMember>("/me/family", post(m)),
+  deleteFamilyMember: (id: number) => request<{ ok: boolean }>(`/me/family/${id}`, { method: "DELETE" }),
+  priceAlerts: () => request<{ items: PriceAlert[] }>("/me/alerts").then((r) => r.items),
+  setPriceAlert: (productId: number) => request<PriceAlert>(`/products/${productId}/alert`, post()),
+  deletePriceAlert: (productId: number) => request<{ ok: boolean }>(`/products/${productId}/alert`, { method: "DELETE" }),
+  voteMessage: (sessionId: number, messageId: number, vote: 1 | -1, note = "") =>
+    request<{ ok: boolean }>(`/sessions/${sessionId}/messages/${messageId}/vote`, post({ vote, note })),
+  /* admin boards */
+  deadStock: () => request<DeadStock>("/analytics/deadstock"),
+  gaps: () => request<Gaps>("/analytics/gaps"),
+  supply: () => request<{ lead_times: LeadTime[]; elasticity: ElasticityRow[] }>("/analytics/supply"),
+  applyLeadTimes: () => request<{ updated: number }>("/analytics/supply/leadtimes/apply", post()),
+  dialogues: (kind: "refusals" | "dropoffs" | "votes", days = 30) =>
+    request<{ items: Dialogue[] }>(`/analytics/dialogues?kind=${kind}&days=${days}`).then((r) => r.items),
+  cardQueue: () => request<{ items: CardRow[] }>("/analytics/cards/queue").then((r) => r.items),
+  saveCard: (extId: string, body: { step: string; kind: string; skin_types: string[]; is_decorative: boolean }) =>
+    request<{ ok: boolean }>(`/analytics/cards/${encodeURIComponent(extId)}`, put(body)),
+  variants: (q = "") => request<{ items: VariantFamily[] }>(`/analytics/variants?q=${encodeURIComponent(q)}`).then((r) => r.items),
+  brands: () => request<{ items: BrandRow[] }>("/analytics/brands").then((r) => r.items),
+  brand: (brand: string) => request<BrandDetail>(`/analytics/brands/${encodeURIComponent(brand)}`),
+  promotions: () => request<{ items: Promotion[] }>("/analytics/promotions").then((r) => r.items),
+  savePromotion: (p: Partial<Promotion>) =>
+    p.id ? request<Promotion>(`/analytics/promotions/${p.id}`, put(p)) : request<Promotion>("/analytics/promotions", post(p)),
+  sendPromotion: (id: number) => request<{ sent: number }>(`/analytics/promotions/${id}/send`, post()),
+  tillReceipt: (id: number) => request<TillReceipt>(`/analytics/till/receipts/${id}`),
+  tillLink: (receiptId: number, phone: string) => request<TillReceipt>("/analytics/till/link", post({ receipt_id: receiptId, phone })),
+  anomalies: (day?: string) => request<{ day: string; items: Anomaly[] }>(`/analytics/anomalies${day ? `?day=${day}` : ""}`),
+
+  /** The routine by hand. */
+  saveRoutine: (time: RoutineTime, steps: RoutineDraftStep[]) =>
+    request<Routine>(
+      "/skin/routine",
+      // Only what the server takes: it rejects unknown members, and the editor
+      // keeps the product's name, price and picture beside each step.
+      put({
+        time_of_day: time,
+        steps: steps.map((s) => ({
+          kind: s.kind,
+          product_id: s.product_id ?? 0,
+          days_of_week: s.days_of_week,
+          note: s.note ?? "",
+        })),
+      }),
+    ),
+  /** What changed over the care, with the paragraph written over the numbers. */
+  progressNarrative: () => request<{ text: string; progress: Progress }>("/me/progress/narrative"),
+  /** «Как пользоваться» for one product, when the shop wrote one. */
+  productGuide: (productId: number) => request<ProductGuide>(`/products/${productId}/guide`),
+  saveGuide: (productId: number, guide: ProductGuide) =>
+    request<ProductGuide>(`/admin/products/${productId}/guide`, put(guide)),
+  uploadFile: async (file: File, kind = "guide"): Promise<GuideMedia> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("kind", kind);
+    const response = await fetch("/api/admin/files", { method: "POST", body: form, credentials: "same-origin" });
+    const payload = (await response.json()) as GuideMedia & ApiError;
+    if (!response.ok) throw new RequestError(response.status, payload);
+    return payload;
+  },
 
   /** Flip one of today's flags — «тренировка», «много солнца» — and get the refreshed context back. */
   setDayFlag: (key: string, on: boolean) =>

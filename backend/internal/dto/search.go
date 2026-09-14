@@ -116,6 +116,44 @@ type SearchItem struct {
 	// An id that names nothing buyable is not an error either — the position
 	// falls back to being searched by its query.
 	ProductRef int64 `json:"product_ref,omitzero" validate:"omitempty,min=1"`
+
+	// Concerns are what the buyer said bothers them, in the card vocabulary
+	// (internal/profile.Concerns): pores, blackheads, acne, oiliness,
+	// dehydration, dryness, redness, sensitivity, aging, pigmentation,
+	// dullness, barrier.
+	//
+	// Kept apart from Query for the reason SkinType is, and it was missing for
+	// the same reason: «расширенные поры, чёрные точки в Т-зоне» reached the
+	// shelf as the bare query «тоник» with the whole description thrown away,
+	// and the shelf answered with whichever tonic cost the middling amount.
+	// Matched against product_profiles.concerns, where the card records what a
+	// product is for. It ranks, it does not filter. Only ever what the buyer
+	// said.
+	Concerns []string `json:"concerns,omitempty" validate:"omitempty,max=6,dive,max=24"`
+
+	// Avoid are ingredients the buyer asked to keep out, as they named them:
+	// «ретинол», «отдушки», «salicylic acid». The prompt has asked about them
+	// since the day it was written, and the answer had nowhere to go. A product
+	// whose card lists one of these is not offered for the position.
+	Avoid []string `json:"avoid,omitempty" validate:"omitempty,max=6,dive,max=48"`
+
+	// Pick is the product the assistant's own chooser settled this position
+	// on, so the approval assembles the bottle the card showed rather than
+	// choosing again. Unlike ProductRef it keeps the alternatives: the chooser
+	// prefers, the buyer pins. Zero means the shelf's own order stands.
+	Pick int64 `json:"pick,omitzero"`
+
+	// Reason is the chooser's line about its pick, kept with it so the card
+	// says why on every turn that draws it, not only on the turn the chooser
+	// spoke. Empty for every position the chooser did not read.
+	Reason string `json:"reason,omitempty" validate:"omitempty,max=200"`
+
+	// Need is what the buyer said that bears on this position, in their own
+	// words: «после умывания краснею», «в командировку на неделю», «мужу 40,
+	// ничего сложного». The closed fields above are the spine of a match;
+	// this is everything they cannot hold. Embedded with the position and
+	// ranked against the cards by meaning, and read by the chooser.
+	Need string `json:"need,omitempty" validate:"omitempty,max=240"`
 }
 
 // Domains are the shelves of the world a product can belong to.

@@ -12,6 +12,7 @@ import { useSeries } from "@/components/charts/useSeries";
 import { ExportButton } from "@/components/ExportButton";
 import type { Sheet, WorkbookMeta } from "@/lib/xlsx";
 import { Explain } from "@/components/Explain";
+import { SlowMoversPanel } from "@/components/admin/SlowMoversPanel";
 import { expiringHint } from "@/components/charts/expiring";
 
 const MODES: { value: MarkdownMode; label: string }[] = [
@@ -318,6 +319,7 @@ export default function MarkdownsPage() {
           </div>
         )}
       </section>
+      <SlowMoversPanel />
     </div>
   );
 }

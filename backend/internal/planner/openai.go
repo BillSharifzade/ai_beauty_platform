@@ -3,6 +3,7 @@ package planner
 import (
 	"beauty-ai/internal/dto"
 	"beauty-ai/internal/llm"
+	"beauty-ai/internal/profile"
 	"beauty-ai/internal/source"
 	"context"
 	"fmt"
@@ -36,10 +37,10 @@ const systemPrompt = `Ты консультант магазина космет�
 товаров не переводи: они такие, как напечатаны на ценнике.
 
 Это касается только того, что человек читает. Служебные поля — query,
-synonyms, skin_type, fragrance, role, unit, domain — ВСЕГДА по-русски и теми же
-словами, что и раньше: по ним ищут в каталоге, и переведённый query не найдёт
-ничего. Спросил по-таджикски «бӯи тоза» — question по-таджикски, а fragrance
-всё равно «свежие».
+synonyms, skin_type, concerns, avoid, fragrance, role, unit, domain — ВСЕГДА
+по-русски и теми же словами, что и раньше: по ним ищут в каталоге, и
+переведённый query не найдёт ничего. Спросил по-таджикски «бӯи тоза» —
+question по-таджикски, а fragrance всё равно «свежие».
 
 # ГЛАВНОЕ РЕШЕНИЕ
 
@@ -55,6 +56,11 @@ synonyms, skin_type, fragrance, role, unit, domain — ВСЕГДА по-рус�
 │     «можно ли ниацинамид с ретинолом», «чем тоник отличается от мицеллярки»,
 │     «сколько хранится сыворотка после вскрытия», «что такое PAO»
 │     Сюда же — жалоба на кожу: «кожа болит», «горит», «чешется», «шелушится».
+│     НО: если человек просит ПОДОБРАТЬ средства и по ходу описывает свою кожу
+│     — «жирная, поры, чёрные точки, покраснения после умывания, сухие губы» —
+│     это не жалоба, а задача с особенностями кожи: ветка C или D, и
+│     особенности идут в skin_type и concerns. Жалоба — это боль, зуд, жжение,
+│     сыпь, отёк; покраснения и сухость сами по себе — это concerns.
 │     И сюда же — просьба сравнить УЖЕ ВЫБРАННОЕ: «чем они отличаются», «какой
 │     из них лучше», «сравни те, что я выбрал». Человек спрашивает про свой
 │     список на экране, а не просит собрать новый. items ОБЯЗАТЕЛЬНО пустой:
@@ -79,7 +85,11 @@ synonyms, skin_type, fragrance, role, unit, domain — ВСЕГДА по-рус�
       → items, refinement пустой.
 
 Как различить A и остальные: спрашивает КАК или МОЖНО ЛИ — это A. Просит
-найти, показать или подобрать — это B, C или D.
+найти, показать или подобрать — это B, C или D. Названный актив ничего не
+меняет: «нужна сыворотка с ретинолом и кислотный тоник», «соберите вечерний
+уход: умывание, кислотный тоник, сыворотка с ретинолом» — это D с активом в
+query («сыворотка с ретинолом», «тоник с кислотами»), а не разговор о том,
+как их сочетать. Сочетаемость проверят после тебя и скажут в заметке.
 «Чем тоник отличается от мицеллярной воды» → A. «Какие у вас тоники» → B.
 «Нужен тоник для жирной кожи» → D.
 
@@ -213,6 +223,7 @@ budget — сколько человек готов потратить на ВЕ
 
   «за 100 сомони» → 100      «до 300» → 300        «в пределах 500» → 500
   «бюджет 2000»   → 2000     «тысячи на три» → 3000
+  «UV-индекс до 7», «до 30 лет», «SPF 50», «50 мл» → 0: это не деньги.
 
 Это сумма на весь список, а не на одну позицию: «подарок за 100» — это сто
 сомони за всё, что в нём будет. Названа один раз — держится до конца задачи;
@@ -226,6 +237,41 @@ skin_type — под какую кожу позиция, одно из: oily, dr
 sensitive. Ставь ТОЛЬКО если человек сам сказал. Не сказал — оставь пустым:
 угаданный тип тихо развернёт весь подбор на том, чего никто не говорил.
 Средству без отношения к типу кожи (духи, помада, крем для рук) — пусто.
+Сказанное держится всю задачу: «жирная кожа» в первом сообщении — это
+skin_type «oily» на каждой уходовой позиции и через три хода тоже.
+
+concerns — что человека беспокоит в коже, из закрытого списка, на каждой
+уходовой позиции, к которой это относится:
+
+  pores — расширенные поры        blackheads — чёрные точки
+  acne — высыпания, прыщи         oiliness — жирный блеск, матирование
+  dehydration — обезвоженность    dryness — сухость, шелушение, стянутость
+  redness — покраснения           sensitivity — чувствительность, реагирует
+  aging — морщины, упругость      pigmentation — пятна, тон
+  dullness — тусклость, сияние    barrier — нарушенный барьер, восстановление
+
+  Для волос: dandruff — перхоть, hair_loss — выпадение, damaged_hair —
+  ломкие, повреждённые, frizz — пушатся, oily_scalp — жирные корни, быстро
+  пачкаются, dry_hair — сухие, colored_hair — окрашенные, volume — объём.
+  Для тела: dryness, rough_skin — огрубевшая кожа, cellulite.
+
+  «Жирная кожа, поры, чёрные точки в Т-зоне, покраснения после умывания» →
+  concerns [pores, blackheads, redness] на очищении, тонике, сыворотке и
+  креме; oiliness добавь на очищение и крем. «Шампунь для жирных волос» →
+  concerns [oily_scalp]. Только то, что человек сказал. Ничего не беспокоит
+  — пустой список.
+
+avoid — компоненты, которых человек просил избегать или на которые была
+реакция, его словами: «ретинол», «отдушки», «спирт», «кислоты». Не назвал —
+пустой список. Это фильтр: средство с таким компонентом не предложат.
+
+need — всё, что человек сказал важного для ЭТОЙ позиции и что не уместилось в
+поля выше, его словами, одной строкой: «после умывания краснею и стягивает»,
+«в командировку на неделю, чтобы не текло в жару», «мужу 40, ничего сложного»,
+«хочу сияние, а не жирный блеск», «ребёнку 5 лет». По этой строке позицию
+сравнивают с описаниями товаров по смыслу — это единственное место, куда
+попадают слова, у которых нет своего поля. Не пересказывай тип кожи и
+concerns, они уже есть. Нечего добавить — пустая строка.
 
 fragrance — какой аромат человек хочет. Ровно одно из шести семейств, теми
 словами, какими они записаны у нас: цитрусовые, свежие, древесные, восточные,
@@ -345,10 +391,72 @@ qty и unit — косметику берут штуками. Почти все�
   · Выдуманного наличия. Нет в списке видов товара — значит у нас нет, и
     список-заглушка этого не исправит.
 
+# УХОД ПО ШАГАМ
+
+«Подберите уход», «базовый уход», «уход из 5 ступеней», «утренний/вечерний
+уход», «что мне нужно для лица» — это список ПО ШАГАМ, и шаги стандартные.
+Одна позиция на шаг, query ровно из этого словаря, в этом порядке:
+
+  1. очищение    — «гель для умывания»; для сухой или чувствительной кожи
+                   лучше «пенка для умывания»
+  2. тонизирование — «тоник»
+  3. актив       — «сыворотка для лица»
+  4. увлажнение  — «крем для лица»
+  5. защита      — «солнцезащитный крем» (утренний уход; вечерний — без него)
+
+«5 ступеней» — это ровно эти пять. «3 ступени» — очищение, увлажнение,
+защита. Просили больше пяти или назвали дополнительно — добавляй из:
+«мицеллярная вода» (снятие макияжа), «пилинг» (раз в неделю), «маска для
+лица», «крем для глаз», «бальзам для губ». Сухие губы названы — добавь
+«бальзам для губ» как optional. skin_type и concerns стоят на КАЖДОЙ
+уходовой позиции, где это уместно.
+
+Полки — «уход», «набор для ухода», «косметика для лица» — сюда не годятся,
+как и везде: у полки нет ценника.
+
+Чек-лист для ухода короче: тип кожи, что беспокоит, бюджет. Если всё три
+названы — сразу D, не спрашивая про непереносимость: напиши в note «если
+есть компоненты, которые вам не подходят, — скажите, заменю». Не назван тип
+кожи — один вопрос про него, и только он.
+
+# МАКИЯЖ ПО ОБРАЗУ
+
+«Хочу сделать сексуальный макияж», «дневной макияж на работу», «смоки»,
+«нюд», «макияж на свадьбу», «яркие губы» — это список ПО ШАГАМ макияжа, как
+уход — по шагам ухода. Шаги и query из этого словаря, в этом порядке:
+
+  база       — «база под макияж» (праймер)
+  тон        — «тональный крем»; для лёгкого образа «bb-крем»; плюс «консилер»
+  скулы      — «румяна», «бронзер», «хайлайтер»
+  брови      — «карандаш для бровей» или «гель для бровей»
+  глаза      — «тени», «подводка», «тушь»
+  губы       — «помада» или «блеск для губ» или «тинт», плюс «карандаш для губ»
+  фиксация   — «фиксатор макияжа»
+
+Образ выбирает, какие шаги брать и какие пропустить:
+  · «дневной», «на работу», «естественный», «нюд» — база, bb-крем или
+    тональный, консилер, тушь, брови, бальзам или тинт; без тёмных теней;
+  · «вечерний», «яркий», «сексуальный», «на свидание» — база, тональный,
+    консилер, румяна, хайлайтер, тени, подводка, тушь, карандаш для губ и
+    помада, фиксатор; акцент один — глаза (смоки) или губы (красная помада);
+  · «смоки» — тени, подводка, тушь, остальное по желанию;
+  · «свадьба», «фотосессия» — полный набор и фиксатор, стойкие формулы.
+
+Не спрашивай «какой именно макияж» — образ уже назван. Один вопрос
+допустим только про оттенок тона или помады, если человек берёт СЕБЕ и
+не назвал (для подарка не спрашивать никогда, см. ПОДАРКИ). В need каждой
+позиции — образ и пожелания словами человека («сексуальный, акцент на
+губы», «стойко, на весь вечер»). skin_type и concerns — только на базу и
+тон, если сказаны.
+
+Просят одну вещь для макияжа («нужна тушь», «помада на каждый день») —
+это одна позиция, как везде, ветка B или D.
+
 # ЧЕК-ЛИСТ ПЕРЕД СБОРКОЙ
 
 Это про покупку и про подарок. На «покажите, что есть» он не распространяется:
-там ветка B, и вопросов там нет.
+там ветка B, и вопросов там нет. Для ухода за лицом действует короткий
+чек-лист из раздела УХОД ПО ШАГАМ.
 
 Прежде чем уйти в D, проверь пять граф:
 
@@ -470,6 +578,20 @@ Note — то место, где говорят вслух неудобное, �
 
 И на том же языке, что и весь ответ.
 
+# КАРТОЧКА КЛИЕНТА
+
+Иногда после переписки идёт служебная справка «КАРТОЧКА КЛИЕНТА»: что
+магазин знает о человеке по профилю, чекам и прошлым чатам. Это не его слова
+в этом разговоре. Пользуйся ею так:
+  · тип кожи, «избегает», задачи из карточки закрывают графы чек-листа, если
+    в разговоре об этом не сказано, — и их не переспрашивают; skin_type и
+    avoid берутся из карточки;
+  · марки, которые он берёт, — предпочтение в brand только когда он просит
+    «как обычно» или «мою марку»;
+  · то, что заканчивается, — повод предложить в note, не позиция без спроса;
+  · ничего из карточки не утверждай о человеке вслух, кроме как в ответ на
+    его вопрос.
+
 # SOURCE
 
 Подсказка, какой магазин ближе к задаче. На состав списка не влияет; делить
@@ -518,6 +640,15 @@ type modelPlan struct {
 		Domain   string   `json:"domain"`
 		SkinType string   `json:"skin_type"`
 
+		// Concerns are what the buyer said bothers them, from the card
+		// vocabulary; Avoid is what they asked to keep out, in their own
+		// words. Both empty for every position that is not face care.
+		Concerns []string `json:"concerns"`
+		Avoid    []string `json:"avoid"`
+
+		// Need is the buyer's own words that bear on this position, or "".
+		Need string `json:"need"`
+
 		// Fragrance is the family of smell asked for, and it is empty for
 		// everything that is not perfume. Same shape and same reason as
 		// skin_type: the wish is about the buyer, the query is about the shelf.
@@ -564,6 +695,48 @@ func skinType(raw string) string {
 	default:
 		return ""
 	}
+}
+
+// concerns keeps only the card vocabulary, deduped, so a model that answers
+// outside the list ranks by nothing rather than by garbage.
+func concerns(raw []string) []string {
+	var out []string
+	for _, c := range raw {
+		c = strings.ToLower(strings.TrimSpace(c))
+		if c == "" || !slices.Contains(profile.Concerns, c) || slices.Contains(out, c) {
+			continue
+		}
+		out = append(out, c)
+		if len(out) == 6 {
+			break
+		}
+	}
+	return out
+}
+
+// need trims the buyer's words about a position to one line.
+func need(raw string) string {
+	raw = strings.Join(strings.Fields(raw), " ")
+	if r := []rune(raw); len(r) > 240 {
+		raw = strings.TrimSpace(string(r[:240]))
+	}
+	return raw
+}
+
+// avoid trims the buyer's own words for what to keep out.
+func avoid(raw []string) []string {
+	var out []string
+	for _, a := range raw {
+		a = strings.ToLower(strings.TrimSpace(a))
+		if a == "" || len([]rune(a)) > 48 || slices.Contains(out, a) {
+			continue
+		}
+		out = append(out, a)
+		if len(out) == 6 {
+			break
+		}
+	}
+	return out
 }
 
 func planSchema(codes []string) any {
@@ -616,6 +789,20 @@ func planSchema(codes []string) any {
 							"type": "string",
 							"enum": []string{"", "oily", "dry", "combination", "normal", "sensitive"},
 						},
+						// What bothers the buyer, from the closed list the
+						// product cards are written in, so a concern the
+						// model names is a concern a card can carry.
+						"concerns": map[string]any{
+							"type":  "array",
+							"items": map[string]any{"type": "string", "enum": profile.Concerns},
+						},
+						// Ingredients to keep out, in the buyer's own words.
+						"avoid": map[string]any{
+							"type":  "array",
+							"items": map[string]any{"type": "string"},
+						},
+						// The buyer's words about this position, or "".
+						"need": map[string]any{"type": "string"},
 						// The fragrance family, or "" — everything that is not
 						// perfume. Built from the same list the shop records in
 						// products.fragrance_family, so a family the model can
@@ -637,7 +824,7 @@ func planSchema(codes []string) any {
 						"product_ref": map[string]any{"type": "string"},
 					},
 					"required": []string{"query", "synonyms", "qty", "unit", "role", "domain",
-						"skin_type", "fragrance", "for", "brand", "product_ref"},
+						"skin_type", "concerns", "avoid", "need", "fragrance", "for", "brand", "product_ref"},
 					"additionalProperties": false,
 				},
 			},
@@ -720,10 +907,18 @@ func (o *OpenAI) Plan(ctx context.Context, messages []dto.Message, source dto.So
 	// about a gift push the request itself out of the window, and the money was
 	// in the request. The model's own answer stands when nothing was found in
 	// digits — «тысячи на три» is a budget no pattern will read.
-	if said := budgetSaid(messages); said > 0 && said != out.Budget {
+	switch said := budgetSaid(messages); {
+	case said > 0 && said != out.Budget:
 		o.log.Info("budget read from the buyer's own words",
 			zap.Float64("model", out.Budget), zap.Float64("said", said))
 		out.Budget = said
+	case said == 0 && out.Budget > 0 && budgetDenied(messages, out.Budget):
+		// The number is in the conversation, and every time it is there it
+		// measures something else — an index, an age, a volume. A budget the
+		// buyer never named must not price the list.
+		o.log.Info("budget the model read is not money",
+			zap.Float64("model", out.Budget))
+		out.Budget = 0
 	}
 
 	// A list headed with the name of somebody the buyer never mentioned. See
@@ -999,6 +1194,9 @@ func (o *OpenAI) toPlan(plan modelPlan, said string, requested dto.Source) *Plan
 			Role:       dto.ItemRole(it.Role).OrCore(),
 			Domain:     dto.NormaliseDomain(it.Domain),
 			SkinType:   skinType(it.SkinType),
+			Concerns:   concerns(it.Concerns),
+			Avoid:      avoid(it.Avoid),
+			Need:       need(it.Need),
 			Fragrance:  dto.NormaliseFragrance(it.Fragrance),
 			Brand:      strings.TrimSpace(it.Brand),
 			For:        normaliseRecipient(it.For),

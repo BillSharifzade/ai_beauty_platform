@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Cart, CartGoal, CartItem, MissingItem, RefreshSummary } from "@/lib/types";
+import type { Cart, CartGoal, CartItem, MissingItem, RefreshSummary, CartOptions } from "@/lib/types";
 import { Badge, Button, Checkbox, Money, Switch } from "@/components/ui";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
@@ -17,7 +17,7 @@ interface Props {
   onDelete: (itemId: number) => void;
   onClear: () => void;
   /** Confirm, spending this many Hayat Refresh points (zero for none). */
-  onConfirm: (redeemPoints: number) => void;
+  onConfirm: (redeemPoints: number, options: CartOptions) => void;
   onShowReceipt: () => void;
   onSpinoff: () => void;
 }
@@ -43,6 +43,8 @@ export function CartView({
   onSpinoff,
 }: Props) {
   const confirmed = cart.status === "confirmed";
+  const [options, setOptions] = useState<CartOptions>({});
+  const [slotLocal, setSlotLocal] = useState("");
   const incomplete = cart.goals.filter((goal) => !goal.complete);
 
   // Hayat Refresh: the one choice at confirmation. The balance is read when
@@ -169,13 +171,36 @@ export function CartView({
         )}
 
         {!confirmed && (
+          <div className="cart-options">
+            <label className="row">
+              <input type="checkbox" checked={options.gift_wrap ?? false} onChange={(e) => setOptions({ ...options, gift_wrap: e.target.checked })} />
+              <span>Это подарок — упаковать</span>
+            </label>
+            {options.gift_wrap && (
+              <input className="field-input" value={options.gift_card ?? ""} maxLength={300} placeholder="Текст открытки (до 300 знаков)" onChange={(e) => setOptions({ ...options, gift_card: e.target.value })} />
+            )}
+            <div className="cart-options-row">
+              <span className="muted text-sm">Самовывоз:</span>
+              <select className="field-input" value={options.pickup_source ?? ""} onChange={(e) => setOptions({ ...options, pickup_source: e.target.value || undefined })}>
+                <option value="">не нужен</option>
+                {cart.shops.map((s) => (
+                  <option key={s.source} value={s.source}>{s.source_name || s.source}</option>
+                ))}
+              </select>
+              {options.pickup_source && (
+                <input className="field-input" type="datetime-local" min={new Date().toISOString().slice(0, 16)} value={slotLocal} onChange={(e) => { setSlotLocal(e.target.value); setOptions({ ...options, pickup_slot: e.target.value ? new Date(e.target.value).toISOString() : undefined }); }} aria-label="Когда забрать" />
+              )}
+            </div>
+          </div>
+        )}
+        {!confirmed && (
           <div className="cart-actions">
             <Button variant="ghost" size="sm" onClick={onClear} disabled={busy}>
               Очистить
             </Button>
             <Button
               variant="primary"
-              onClick={() => onConfirm(spend)}
+              onClick={() => onConfirm(spend, options)}
               busy={busy}
               disabled={cart.item_count === 0}
             >
@@ -516,6 +541,11 @@ function ItemRow({
           </Button>
         )}
       </div>
+
+      {/* A position moved to another shop says so in its own line: a card
+          from «Ватан» in a list built for «Садбарг», with no word about it,
+          reads as a mistake rather than as the gap it closed. */}
+      {item.note && <p className="item-moved">{item.note}</p>}
 
       {chosen.length > 0 && (
         <ul className="pcard-grid pcard-grid--chosen">

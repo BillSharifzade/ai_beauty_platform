@@ -116,6 +116,14 @@ func (o OpenAI) Enabled() bool {
 // BAI_OPENAI__MODEL and knows nothing about this setting gets one model
 // everywhere, exactly as before — rather than a config.yaml default quietly
 // pinning half the system to a model they did not choose.
+// LightEndpoint is the endpoint for the light model, falling back to the main one.
+func (o OpenAI) LightEndpoint() string {
+	if o.EndpointLight != "" {
+		return o.EndpointLight
+	}
+	return o.Endpoint
+}
+
 func (o OpenAI) LightModel() string {
 	if o.ModelLight != "" {
 		return o.ModelLight
@@ -175,6 +183,12 @@ type OpenAI struct {
 	ModelLight string `yaml:"model_light"`
 
 	Endpoint string `yaml:"endpoint"`
+
+	// EndpointLight is where the machinery (profiler, chooser, digest) talks
+	// to; empty means the same as Endpoint. Split so a slow local model can
+	// answer buyers while background batches keep going to the paid API
+	// instead of queueing in front of the chat.
+	EndpointLight string `yaml:"endpoint_light"`
 
 	// Temperature keeps one prompt answering the same way twice. The default
 	// of 1.0 made the planner unreliable in a way that looked like a bug in

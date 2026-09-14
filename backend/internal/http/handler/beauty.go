@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"beauty-ai/internal/llm"
 	"beauty-ai/internal/push"
 	"beauty-ai/internal/retrieve"
+	"beauty-ai/internal/service"
 	"beauty-ai/internal/skin"
 	"beauty-ai/internal/vision"
 )
@@ -41,6 +43,11 @@ type Beauty struct {
 	// every route that needs it says so rather than failing later.
 	push      *push.Sender
 	reminders *push.Reminders
+
+	// The files store belongs to the chat service; the diary borrows it for
+	// photos and marks them private. Set by main.
+	Upload      func(ctx context.Context, ownerID int64, kind string, fh *multipart.FileHeader) (*service.GuideMedia, error)
+	MarkPrivate func(ctx context.Context, id string) error
 }
 
 func NewBeauty(pool *pgxpool.Pool, client *llm.Client) *Beauty {
@@ -105,8 +112,23 @@ func (b *Beauty) Routes(r chi.Router) {
 	// changing are different acts and now have different verbs.
 	r.Get("/skin/routine", b.Routine)
 	r.Post("/skin/routine", b.RebuildRoutine)
+	r.Put("/skin/routine", b.SaveCustomRoutine)
+	r.Get("/skin/progress", b.Progress)
 
 	// The tracker on top of the diary: what was done, and the guides.
+	// Insights over the diary and the shelf, the photos, the challenges.
+	r.Get("/skin/correlations", b.Correlations)
+	r.Get("/skin/cost", b.Cost)
+	r.Get("/skin/glossary", b.Glossary)
+	r.Get("/skin/timeline", b.Timeline)
+	r.Get("/skin/challenges", b.Challenges)
+	r.Post("/skin/challenges/{challengeID}/join", b.JoinChallenge)
+	r.Delete("/skin/entries/{date}", b.DeleteEntry)
+	r.Get("/me/photos", b.Photos)
+	r.Post("/me/photos", b.AddPhoto)
+	r.Get("/me/photos/{photoID}/file", b.PhotoFile)
+	r.Delete("/me/photos/{photoID}", b.DeletePhoto)
+
 	r.Get("/skin/checks", b.Checks)
 	r.Put("/skin/checks", b.SetCheck)
 	r.Get("/skin/streak", b.Streak)
@@ -429,9 +451,10 @@ func (b *Beauty) GetProfile(w http.ResponseWriter, r *http.Request) {
 	p.UserID = userID
 
 	err = b.pool.QueryRow(r.Context(), `
-		SELECT COALESCE(skin_type,''), concerns, avoid_inci, COALESCE(budget, 0)
+		SELECT COALESCE(skin_type,''), concerns, avoid_inci, COALESCE(budget, 0),
+		       cycle_opt_in, COALESCE(cycle_length, 0), COALESCE(cycle_last_on::text, '')
 		  FROM skin_profiles WHERE user_id = $1`, userID,
-	).Scan(&p.SkinType, &p.Concerns, &p.AvoidINCI, &p.Budget)
+	).Scan(&p.SkinType, &p.Concerns, &p.AvoidINCI, &p.Budget, &p.CycleOptIn, &p.CycleLength, &p.CycleLastOn)
 
 	if err != nil {
 		// An absent profile is a new user, not an error. Returning an empty
@@ -464,22 +487,46 @@ func (b *Beauty) SaveProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The cycle is opt-in: off means the numbers are dropped, not kept.
+	if !p.CycleOptIn {
+		p.CycleLength, p.CycleLastOn = 0, ""
+	} else if p.CycleLength < 20 || p.CycleLength > 40 {
+		WriteError(w, r, apperr.BadRequest("длина цикла — от 20 до 40 дней"))
+		return
+	}
+	var cycleLength any
+	if p.CycleLength > 0 {
+		cycleLength = p.CycleLength
+	}
 	if _, err := b.pool.Exec(r.Context(), `
-		INSERT INTO skin_profiles (user_id, tenant_id, skin_type, concerns, avoid_inci, budget)
-		VALUES ($1,$2,$3,$4,$5,$6)
+		INSERT INTO skin_profiles (user_id, tenant_id, skin_type, concerns, avoid_inci, budget, cycle_opt_in, cycle_length, cycle_last_on)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date)
 		ON CONFLICT (user_id) DO UPDATE
 		   SET skin_type = EXCLUDED.skin_type,
 		       concerns = EXCLUDED.concerns,
 		       avoid_inci = EXCLUDED.avoid_inci,
 		       budget = EXCLUDED.budget,
+		       cycle_opt_in = EXCLUDED.cycle_opt_in,
+		       cycle_length = EXCLUDED.cycle_length,
+		       cycle_last_on = EXCLUDED.cycle_last_on,
 		       updated_at = now()`,
 		userID, tenantID, nullIfEmpty(p.SkinType),
-		orEmpty(p.Concerns), orEmpty(p.AvoidINCI), nullIfZero(p.Budget)); err != nil {
+		orEmpty(p.Concerns), orEmpty(p.AvoidINCI), nullIfZero(p.Budget),
+		p.CycleOptIn, cycleLength, nullIfEmpty(p.CycleLastOn)); err != nil {
 		WriteError(w, r, err)
 		return
 	}
 
 	writeJSON(w, http.StatusOK, p)
+}
+
+// event writes one line of tracker activity for the analytics; a failure is
+// logged and never returned, the check-in itself already happened.
+func (b *Beauty) event(ctx context.Context, userID int64, kind string, payload map[string]any) {
+	raw, _ := json.Marshal(payload)
+	if _, err := b.pool.Exec(ctx, `INSERT INTO events (user_id, kind, payload) VALUES ($1, $2, $3)`, userID, kind, raw); err != nil {
+		zap.L().Warn("event", zap.String("kind", kind), zap.Error(err))
+	}
 }
 
 func (b *Beauty) SaveEntry(w http.ResponseWriter, r *http.Request) {
@@ -499,6 +546,7 @@ func (b *Beauty) SaveEntry(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, apperr.Validation(err.Error(), nil))
 		return
 	}
+	b.event(r.Context(), userID, "diary_entry", map[string]any{"date": e.Date})
 
 	writeJSON(w, http.StatusOK, e)
 }
@@ -605,7 +653,15 @@ func (b *Beauty) buildAndSaveRoutine(
 		  FROM skin_profiles WHERE user_id = $1`, userID,
 	).Scan(&p.SkinType, &p.Concerns, &p.AvoidINCI, &p.Budget)
 
+	// Today's weather picks the mode (winter: richer textures; summer: lighter
+	// ones); the rationale says which and why.
+	weather, _ := skin.WeatherAt(r.Context(), skin.Location{})
+	season := skin.SeasonOf(weather, shopNow())
+	p.Season = season.Key
 	routine, err := b.skin.Suggest(r.Context(), sourceID, p, timeOfDay)
+	if err == nil && routine != nil && season.Key != "mid" {
+		routine.Rationale = strings.TrimSpace(routine.Rationale + " " + season.Title + ": " + season.Why + ".")
+	}
 	if err != nil {
 		WriteError(w, r, err)
 		return
@@ -780,4 +836,90 @@ func orEmpty(v []string) []string {
 		return []string{}
 	}
 	return v
+}
+
+// SaveCustomRoutine writes the routine the person edited by hand: their
+// steps, their products, their days. The routine that was current closes
+// today, as it does when the plan is rebuilt, so the diary keeps the date.
+func (b *Beauty) SaveCustomRoutine(w http.ResponseWriter, r *http.Request) {
+	userID, err := userParam(r)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	tenantID, err := b.tenantOf(r, userID)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	var req struct {
+		TimeOfDay string `json:"time_of_day"`
+		Steps     []struct {
+			Kind      string `json:"kind"`
+			ProductID int64  `json:"product_id"`
+			Days      []int  `json:"days_of_week"`
+			Note      string `json:"note"`
+		} `json:"steps"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	if req.TimeOfDay != "morning" && req.TimeOfDay != "evening" {
+		WriteError(w, r, apperr.BadRequest("time_of_day должен быть morning или evening"))
+		return
+	}
+	if len(req.Steps) == 0 || len(req.Steps) > 12 {
+		WriteError(w, r, apperr.BadRequest("в рутине от одного до двенадцати шагов"))
+		return
+	}
+	routine := &skin.Routine{TimeOfDay: req.TimeOfDay, Rationale: "составлено вручную"}
+	for i, st := range req.Steps {
+		kind := strings.TrimSpace(st.Kind)
+		if kind == "" {
+			WriteError(w, r, apperr.BadRequest("у каждого шага должно быть название"))
+			return
+		}
+		step := skin.RoutineStep{StepNo: i + 1, Kind: kind, Days: st.Days, Note: strings.TrimSpace(st.Note)}
+		if len(step.Days) == 0 {
+			step.Days = []int{1, 2, 3, 4, 5, 6, 7}
+		}
+		if st.ProductID > 0 {
+			var name string
+			var price float64
+			if err := b.pool.QueryRow(r.Context(), `SELECT name, price::float8 FROM products WHERE id = $1 AND deleted_at IS NULL`, st.ProductID).
+				Scan(&name, &price); err != nil {
+				WriteError(w, r, apperr.BadRequest("товара с таким id нет"))
+				return
+			}
+			step.ProductID, step.Name, step.Price = st.ProductID, name, price
+			routine.Total += price
+		}
+		routine.Steps = append(routine.Steps, step)
+	}
+	saved, err := b.skin.SaveRoutine(r.Context(), userID, tenantID, routine)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	if err := b.skin.Annotate(r.Context(), saved); err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
+}
+
+// Progress is what happened over the care, in numbers.
+func (b *Beauty) Progress(w http.ResponseWriter, r *http.Request) {
+	userID, err := userParam(r)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	out, err := b.skin.Progress(r.Context(), userID)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

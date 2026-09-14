@@ -12,6 +12,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -40,6 +41,10 @@ type Service struct {
 	// buyer's spelling, names by similarity, words by stem, meaning by
 	// embedding. Shared by the consultation and the planner's candidates.
 	retriever *retrieve.Retriever
+
+	// Query vectors by their text, for the card ranking. See queryVector.
+	embedMu    sync.Mutex
+	embedCache map[string][]float32
 
 	misses chan missEvent
 }
@@ -95,7 +100,7 @@ func New(ctx context.Context, cfg *config.Config, store *db.Store, log *zap.Logg
 		light: llm.New(llm.Config{
 			APIKey:      cfg.OpenAI.APIKey,
 			Model:       cfg.OpenAI.LightModel(),
-			Endpoint:    cfg.OpenAI.Endpoint,
+			Endpoint:    cfg.OpenAI.LightEndpoint(),
 			Temperature: cfg.OpenAI.Temperature,
 			Timeout:     assistTimeout,
 		}),

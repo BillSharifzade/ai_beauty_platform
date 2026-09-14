@@ -6,12 +6,15 @@ import (
 	"beauty-ai/internal/db/sqlc"
 	"beauty-ai/internal/dto"
 	"beauty-ai/internal/ingest"
+	"beauty-ai/internal/profile"
 	"beauty-ai/internal/source"
 	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,11 +30,29 @@ func (s *Service) runSyncLoop(ctx context.Context) {
 	ticker := time.NewTicker(syncTick)
 	defer ticker.Stop()
 
+	// What runs out when, from the purchases: once at start and then once a
+	// day. Cheap — one statement over a year of receipts — and the banners
+	// read the table, not the receipts.
+	var lifecycleRan time.Time
+	rebuild := func() {
+		if time.Since(lifecycleRan) < 24*time.Hour {
+			return
+		}
+		lifecycleRan = time.Now()
+		if n, err := s.RebuildLifecycles(ctx); err != nil {
+			s.log.Warn("lifecycle rebuild", zap.Error(err))
+		} else {
+			s.log.Info("lifecycles rebuilt", zap.Int("rows", n))
+		}
+	}
+	rebuild()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			rebuild()
 			s.syncDueSources(ctx)
 			s.enrichPendingSources(ctx)
 		}
@@ -53,6 +74,12 @@ func (s *Service) enrichPendingSources(ctx context.Context) {
 	if !s.light.Enabled() {
 		return
 	}
+
+	// The product cards, for whatever in-stock good arrived or changed
+	// since the last tick. Bounded per tick so a fresh catalogue is read
+	// over hours of ticks rather than in one call that holds the loop;
+	// the whole catalogue at once, any stock, is `go run ./cmd/profile -all`.
+	s.profilePending(ctx)
 
 	for _, src := range s.sources.All() {
 		pending, err := s.store.CountPendingEnrichment(ctx, src.ID)
@@ -382,4 +409,40 @@ func decodeSettings(raw []byte) (ingest.Settings, error) {
 		return settings, fmt.Errorf("decode settings: %w", err)
 	}
 	return settings, nil
+}
+
+// profileTick is how many goods one tick of the sync loop reads into cards.
+const profileTick = 60
+
+// profilePausedEnv stops the background card pass. Set it when the light
+// model is on a metered or per-day-capped key: sixty cards an hour is the
+// whole free quota before a single buyer has asked anything.
+const profilePausedEnv = "BAI_PROFILE__PAUSED"
+
+func (s *Service) profilePending(ctx context.Context) {
+	if v := strings.ToLower(os.Getenv(profilePausedEnv)); v == "1" || v == "true" || v == "yes" {
+		return
+	}
+	p := profile.New(s.store.Pool(), s.light, s.log)
+	p.Workers = 2
+	for _, src := range s.sources.Live() {
+		f := profile.Filter{Source: src.ID, InStock: true, Limit: profileTick}
+		pending, err := p.Pending(ctx, f)
+		if err != nil {
+			s.log.Warn("failed to count goods awaiting a card", zap.String("source", src.Code), zap.Error(err))
+			continue
+		}
+		if len(pending) == 0 {
+			continue
+		}
+		stats, err := p.Run(ctx, f, nil)
+		if err != nil {
+			s.log.Warn("card pass failed", zap.String("source", src.Code), zap.Error(err))
+			continue
+		}
+		s.log.Info("product cards written",
+			zap.String("source", src.Code),
+			zap.Int("read", stats.Read), zap.Int("written", stats.Written),
+			zap.Int("failed", stats.Failed), zap.String("took", stats.Took.Round(time.Second).String()))
+	}
 }

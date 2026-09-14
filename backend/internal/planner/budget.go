@@ -44,8 +44,21 @@ var moneyNamed = regexp.MustCompile(
 // budget only when the number is not counting something else. What follows it
 // is captured so the unit can be read, because RE2 has no lookahead and
 // «до 30 лет» is not thirty сомони.
+//
+// What precedes it is captured for the same reason: «UV-индекс до 7» is a
+// forecast, not seven сомони, and the word that says so stands before the
+// preposition rather than after the number.
 var looseAmount = regexp.MustCompile(
-	`(?i)(?:до|за|около|примерно)\s+(\d[\d\s]{0,8})\s*([а-яёa-z%]*)`,
+	`(?i)(\S*)\s*(?:до|за|около|примерно)\s+(\d[\d\s]{0,8})\s*([а-яёa-z%]*)`,
+)
+
+// numberUnit is any number with a word glued to it — «30 лет», «50 мл» — for
+// checking a sum the model returned against the buyer's own words.
+//
+// The preposition between the word and the number is stepped over so that the
+// word captured is the one that says what the number is — «индекс», not «до».
+var numberUnit = regexp.MustCompile(
+	`(?i)(\S*)\s*(?:(?:до|за|около|примерно|от|в|на|по|с)\s+)?(\d[\d\s]{0,8})\s*([а-яёa-z%]*)`,
 )
 
 // notMoney are the units that turn a number into something other than a price.
@@ -57,6 +70,27 @@ var notMoney = map[string]bool{
 	"шт": true, "штук": true, "штуки": true, "мес": true, "месяцев": true,
 	"дней": true, "дня": true, "недель": true, "процентов": true, "spf": true,
 	"%": true,
+}
+
+// notMoneyBefore are the words that make the number after them a reading on a
+// scale rather than a price: an index, a factor, a temperature, an age. Matched
+// as substrings of the preceding word, because the word arrives declined and
+// hyphenated — «UV-индекс», «индексом», «SPF-фактор».
+var notMoneyBefore = []string{
+	"индекс", "uv", "уф", "spf", "фактор", "температур", "градус",
+	"возраст", "балл", "рейтинг", "оценк",
+}
+
+// measuresElse reports whether the word before a number says the number is
+// not money.
+func measuresElse(before string) bool {
+	before = strings.ToLower(before)
+	for _, w := range notMoneyBefore {
+		if strings.Contains(before, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // budgetSaid is the sum the buyer named, read from their own messages.
@@ -85,29 +119,64 @@ func budgetSaid(messages []dto.Message) float64 {
 // 150» is a buyer talking themselves up to 150, and the sentence ends where
 // they finished deciding.
 func budgetIn(text string) float64 {
-	if sum := lastMatch(budgetWords.FindAllStringSubmatch(text, -1), ""); sum > 0 {
+	if sum := lastMatch(budgetWords.FindAllStringSubmatch(text, -1), false); sum > 0 {
 		return sum
 	}
-	if sum := lastMatch(moneyNamed.FindAllStringSubmatch(text, -1), ""); sum > 0 {
+	if sum := lastMatch(moneyNamed.FindAllStringSubmatch(text, -1), false); sum > 0 {
 		return sum
 	}
-	return lastMatch(looseAmount.FindAllStringSubmatch(text, -1), "unit")
+	return lastMatch(looseAmount.FindAllStringSubmatch(text, -1), true)
 }
 
 // lastMatch reads the amount out of the last match that is actually an amount.
-// When "unit" is asked for, a match whose trailing word measures something
-// other than money is skipped rather than ending the search: «крем до 100 мл,
-// подарок до 300» has both in one sentence.
-func lastMatch(matches [][]string, mode string) float64 {
+//
+// A loose match — a preposition and a number — carries the word before and the
+// word after, and either can say the number is not money: «крем до 100 мл,
+// подарок до 300» has both kinds in one sentence, and «UV-индекс до 7» has
+// only the wrong kind. Such a match is skipped rather than ending the search.
+func lastMatch(matches [][]string, loose bool) float64 {
 	for _, m := range slices.Backward(matches) {
-		if mode == "unit" && len(m) > 2 && notMoney[strings.ToLower(m[2])] {
+		if !loose {
+			if sum := digits(m[1]); sum > 0 {
+				return sum
+			}
 			continue
 		}
-		if sum := digits(m[1]); sum > 0 {
+		if notMoney[strings.ToLower(m[3])] || measuresElse(m[1]) {
+			continue
+		}
+		if sum := digits(m[2]); sum > 0 {
 			return sum
 		}
 	}
 	return 0
+}
+
+// budgetDenied reports whether the sum the model took for a budget appears in
+// the buyer's own words only as something that is not money. The model reads
+// «UV-индекс до 7» with the same eyes as «до 300», and its answer is the one
+// number in the plan that shapes every pick — so when the digits are there and
+// every occurrence of them is measured in something else, the model is wrong.
+func budgetDenied(messages []dto.Message, sum float64) bool {
+	denied := false
+	for _, msg := range messages {
+		if msg.Role != dto.RoleUser {
+			continue
+		}
+		for _, m := range numberUnit.FindAllStringSubmatch(msg.Content, -1) {
+			if digits(m[2]) != sum {
+				continue
+			}
+			if notMoney[strings.ToLower(m[3])] || measuresElse(m[1]) {
+				denied = true
+				continue
+			}
+			// The same number written once as money settles it in the
+			// model's favour: it was said, and the ambiguity is theirs.
+			return false
+		}
+	}
+	return denied
 }
 
 // digits reads a number a person typed, spaces and all: «2 000» is two
@@ -137,5 +206,6 @@ func budgetRules() string {
 		moneyNamed.String(),
 		looseAmount.String(),
 		sortedKeys(notMoney),
+		strings.Join(notMoneyBefore, ","),
 	}, "\x1f")
 }

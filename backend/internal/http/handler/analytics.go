@@ -15,6 +15,7 @@ import (
 
 	"beauty-ai/internal/apperr"
 	"beauty-ai/internal/dto"
+	"beauty-ai/internal/insight"
 	"beauty-ai/internal/llm"
 	"beauty-ai/internal/markdown"
 	"beauty-ai/internal/repeat"
@@ -32,10 +33,11 @@ import (
 type Analytics struct {
 	pool    *pgxpool.Pool
 	reports *report.Builder
+	insight *insight.Service
 }
 
 func NewAnalytics(pool *pgxpool.Pool, client *llm.Client) *Analytics {
-	return &Analytics{pool: pool, reports: report.New(pool, client)}
+	return &Analytics{pool: pool, reports: report.New(pool, client), insight: insight.New(pool)}
 }
 
 func (a *Analytics) Routes(r chi.Router) {
@@ -45,6 +47,26 @@ func (a *Analytics) Routes(r chi.Router) {
 	r.Get("/analytics/expiring", a.Expiring)
 	r.Get("/analytics/markdowns", a.Markdowns)
 	r.Post("/analytics/markdowns/mode", a.SetMarkdownMode)
+	r.Get("/analytics/deadstock", a.DeadStock)
+	r.Get("/analytics/gaps", a.Gaps)
+	r.Get("/analytics/supply", a.Supply)
+	r.Post("/analytics/supply/leadtimes/apply", a.ApplyLeadTimes)
+	r.Get("/analytics/dialogues", a.Dialogues)
+	r.Get("/analytics/cards/queue", a.CardQueue)
+	r.Put("/analytics/cards/{extID}", a.SaveCard)
+	r.Get("/analytics/variants", a.Variants)
+	r.Get("/analytics/brands", a.Brands)
+	r.Get("/analytics/brands/{brand}", a.Brand)
+	r.Get("/analytics/promotions", a.Promotions)
+	r.Post("/analytics/promotions", a.SavePromotion)
+	r.Put("/analytics/promotions/{promoID}", a.SavePromotion)
+	r.Post("/analytics/promotions/{promoID}/send", a.SendPromotion)
+	r.Get("/analytics/till/receipts/{receiptID}", a.TillReceipt)
+	r.Post("/analytics/till/link", a.TillLink)
+	r.Get("/analytics/anomalies", a.Anomalies)
+	r.Get("/analytics/vitals", a.Vitals)
+	r.Get("/analytics/markdowns/slow", a.SlowMovers)
+	r.Post("/analytics/markdowns/slow/mode", a.SetSlowMode)
 	r.Get("/analytics/retention", a.Retention)
 	r.Get("/analytics/forecasts", a.Forecasts)
 	r.Get("/analytics/digests", a.Digests)
@@ -1062,3 +1084,56 @@ func round1(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
 func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
 
 var _ = fmt.Sprintf
+
+// SlowMovers is what the second markdown rule holds, and its switch.
+func (a *Analytics) SlowMovers(w http.ResponseWriter, r *http.Request) {
+	tenantID, err := a.tenant(r.Context(), r)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	a.writeSlow(w, r, tenantID)
+}
+
+// SetSlowMode flips the rule and its window, then runs it so the table
+// reflects the new setting at once.
+func (a *Analytics) SetSlowMode(w http.ResponseWriter, r *http.Request) {
+	tenantID, err := a.tenant(r.Context(), r)
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	var req struct {
+		Mode string `json:"mode"`
+		Days int    `json:"days"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	engine := markdown.New(a.pool)
+	if err := engine.SetSlowMode(r.Context(), tenantID, req.Mode, req.Days); err != nil {
+		WriteError(w, r, apperr.BadRequest(err.Error()))
+		return
+	}
+	if _, err := engine.RunSlow(r.Context(), tenantID, time.Now().UTC().Truncate(24*time.Hour)); err != nil {
+		WriteError(w, r, apperr.Internal("slow-mover pass failed", err))
+		return
+	}
+	a.writeSlow(w, r, tenantID)
+}
+
+func (a *Analytics) writeSlow(w http.ResponseWriter, r *http.Request, tenantID int64) {
+	engine := markdown.New(a.pool)
+	mode, days, err := engine.SlowPolicy(r.Context(), tenantID)
+	if err != nil {
+		WriteError(w, r, apperr.Internal("failed to read the slow-mover policy", err))
+		return
+	}
+	rows, err := engine.SlowRows(r.Context(), tenantID, 200)
+	if err != nil {
+		WriteError(w, r, apperr.Internal("failed to read slow movers", err))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"mode": mode, "days": days, "rows": rows})
+}

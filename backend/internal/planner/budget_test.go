@@ -42,6 +42,10 @@ func TestBudgetIn(t *testing.T) {
 		{"ей до 30 лет", 0},
 		{"нужно до 3 штук", 0},
 		{"крем с spf 50", 0},
+		// A reading on a scale, not a price: the word before the number says so.
+		{"SPF на сегодня: UV-индекс до 7 — что подойдёт", 0},
+		{"уф-индекс до 9, что взять", 0},
+		{"индексом до 5 и крем до 200", 200},
 
 		// Both in one sentence, which is how people write.
 		{"крем до 100 мл, подарок до 300 сомони", 300},
@@ -77,5 +81,29 @@ func TestBudgetIgnoresTheAssistant(t *testing.T) {
 
 	if got := budgetSaid(messages); got != 0 {
 		t.Errorf("a price from the assistant's own sentence became a budget of %v", got)
+	}
+}
+
+// The model's own budget is refused when the number it read is, in the buyer's
+// words, a forecast or an age — and kept when the same number was also money.
+func TestBudgetDenied(t *testing.T) {
+	user := func(text string) dto.Message { return dto.Message{Role: dto.RoleUser, Content: text} }
+
+	cases := []struct {
+		text string
+		sum  float64
+		want bool
+	}{
+		{"SPF на сегодня: UV-индекс до 7 — что подойдёт", 7, true},
+		{"ей 30 лет, нужен крем", 30, true},
+		{"крем 50 мл", 50, true},
+		{"подарок за 300", 300, false},
+		{"ей 30 лет, бюджет 30", 30, false},
+		{"нужен крем", 200, false},
+	}
+	for _, c := range cases {
+		if got := budgetDenied([]dto.Message{user(c.text)}, c.sum); got != c.want {
+			t.Errorf("budgetDenied(«%s», %v) = %v, want %v", c.text, c.sum, got, c.want)
+		}
 	}
 }

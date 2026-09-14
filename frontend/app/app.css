@@ -14,7 +14,7 @@
  */
 
 .shell {
-  animation: page-in var(--normal) var(--ease) both;
+  animation: page-in var(--normal) var(--ease) backwards;
   display: grid;
   grid-template-columns: var(--rail) 1fr;
   height: 100dvh;
@@ -463,6 +463,12 @@
     transform var(--fast) var(--ease);
 }
 
+/* A chip from the person's own profile reads as theirs: the brand tint, not the neutral one. */
+.suggestion-personal {
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+  color: var(--brand);
+}
+
 .suggestion:hover {
   border-color: var(--border-strong);
   background: var(--surface-2);
@@ -684,6 +690,16 @@
   font-size: var(--text-sm);
 }
 
+/* Why this bottle: the chooser's one line, under the category. It reads as
+   the assistant's note rather than as the product's own claim, hence muted
+   rather than faint. */
+.plan-reason {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  margin-top: 2px;
+}
+
 .plan-amount {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -892,6 +908,12 @@
 
 .item-query {
   font-weight: var(--weight-medium);
+}
+
+.item-moved {
+  margin: 0 0 8px;
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--muted, #6b6b76);
 }
 
 .item-need {
@@ -1637,92 +1659,358 @@
   font-size: var(--text-sm);
 }
 
-/* ---- Auth --------------------------------------------------------------- */
+/* ---- Auth ---------------------------------------------------------------
+ * The door. No photograph: the one image on the page is the mark's own ring,
+ * drawn at the size of the screen in the flat brand pink and turning slowly
+ * behind the glass card, so the glass has a crisp edge to bend. The headline
+ * is the display face set light, the way the sign above the shop is set.
+ */
 
 .auth {
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: var(--space-6) var(--space-4);
+  --auth-gap: var(--space-5);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--bg);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  padding: var(--space-5) clamp(var(--space-4), 4vw, var(--space-12)) var(--space-8);
 }
 
-/* The shop's own storefront, blurred and veiled, behind the sign-in card. A
- * blurred photograph is what makes the card read as glass; the veil keeps
- * the card's text at full contrast whatever the photograph does. */
-.auth::before {
-  content: "";
+.auth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  animation: auth-rise var(--slow) var(--ease) backwards;
+}
+
+.auth-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(var(--space-8), 6vw, var(--space-16));
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding-block: var(--space-8);
+}
+
+.auth-hero {
+  max-width: 24rem;
+  animation: auth-rise 0.7s var(--ease) 60ms backwards;
+}
+
+.auth-title {
+  color: var(--text);
+}
+
+.auth-lead {
+  max-width: 21rem;
+  margin-top: var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+  text-wrap: pretty;
+}
+
+.auth-panel {
+  position: relative;
+  justify-self: end;
+  width: min(25rem, 100%);
+}
+
+/* The ring: the mark's three arcs, twice the card's width and centred at
+ * its lower right, so one arc sweeps across the form and the rest runs off
+ * the screen: the sign is bigger than the door.
+ * One turn every two minutes is slow enough to be noticed only when looked
+ * at, and it keeps a moving edge under the glass. */
+.auth-ring {
   position: absolute;
-  inset: -3rem;
   z-index: -1;
-  background: url("/brand/stores/siema-1600.webp") center 40% / cover no-repeat;
-  filter: blur(18px) saturate(1.1);
-  opacity: 0.55;
-}
-
-.auth::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: color-mix(in srgb, var(--bg) 45%, transparent);
-}
-
-.auth-corner {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  translate: -26% -26%;
+  color: var(--brand);
+  pointer-events: none;
+  will-change: transform;
+  animation:
+    auth-ring-in 1.1s var(--ease) backwards,
+    auth-turn 120s linear infinite;
 }
 
 .auth-card {
-  width: min(24rem, 100%);
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  padding: var(--space-8) var(--space-6);
-  border: 1px solid var(--glass-edge);
+  padding: var(--space-6);
   border-radius: var(--radius-xl);
-  background: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(24px) saturate(1.7);
-  backdrop-filter: blur(24px) saturate(1.7);
-  box-shadow:
-    inset 0 1px 0 var(--glass-line),
-    var(--shadow-lg);
+  animation: auth-rise 0.7s var(--ease) 140ms backwards;
 }
 
-.auth-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: center;
+/* Two tabs in one pill; the raised thumb slides to the chosen one, so the
+ * switch reads as a move rather than a swap. */
+.auth-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
 }
 
-.auth-head .brand-mark {
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 28%;
-  box-shadow: var(--glow);
-  margin-bottom: var(--space-3);
-}
-
-.auth-head h1 {
-  font-size: var(--text-xl);
-}
-
-.auth-head p {
+.auth-tabs button {
+  position: relative;
+  z-index: 1;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--text-muted);
   font-size: var(--text-base);
-  line-height: var(--leading-relaxed);
+  font-weight: var(--weight-medium);
+  transition: color var(--fast) var(--ease);
 }
 
-.auth-switch {
-  text-align: center;
-  font-size: var(--text-sm);
+.auth-tabs button:hover {
+  color: var(--text);
+}
+
+.auth-tabs button[aria-selected="true"] {
+  color: var(--text);
+}
+
+.auth-tabs button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.auth-tabs-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--normal) var(--ease);
+}
+
+.auth[data-mode="register"] .auth-tabs-thumb {
+  transform: translateX(100%);
+}
+
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--auth-gap);
+}
+
+/* The phone: the country code is a fixed chip inside the field, and the
+ * input takes the nine digits after it. The wrapper draws the field's
+ * border so the chip and the digits sit in one box. */
+.auth-phone {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-left: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+
+.auth-phone:hover {
+  border-color: var(--text-faint);
+}
+
+.auth-phone:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.auth-phone[data-invalid] {
+  border-color: var(--danger);
+}
+
+.auth-phone-code {
+  flex: none;
+  margin-right: var(--space-3);
+  padding-right: var(--space-3);
+  border-right: 1px solid var(--border);
   color: var(--text-muted);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.auth-phone-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.625rem;
+  padding: 0 var(--space-4) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.auth-phone-input:focus {
+  outline: none;
+}
+
+.auth-phone-input::placeholder {
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+
+/* The name field slides open on «Регистрация» and folds away on «Вход»;
+ * the negative margin swallows the list gap while it is folded. */
+.auth-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: calc(-1 * var(--auth-gap));
+  opacity: 0;
+  transition:
+    grid-template-rows var(--normal) var(--ease),
+    opacity var(--normal) var(--ease);
+}
+
+.auth-reveal[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.auth-reveal-inner {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 -4px -4px;
+  padding: var(--auth-gap) 4px 4px;
+}
+
+.auth-secret {
+  position: relative;
+}
+
+.auth-secret .field-input {
+  padding-right: 3rem;
+}
+
+.auth-eye {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-faint);
+  translate: 0 -50%;
+  transition:
+    color var(--fast) var(--ease),
+    background var(--fast) var(--ease);
+}
+
+.auth-eye:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.auth-eye:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.auth-notice {
+  margin: 0;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 3rem;
+  font-size: var(--text-md);
+}
+
+.auth-submit svg {
+  transition: transform var(--fast) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .auth-submit:hover:not(:disabled) svg {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes auth-ring-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes auth-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 54rem) {
+  .auth {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+
+  .auth-stage {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: var(--space-8);
+    max-width: 28rem;
+    padding-block: var(--space-6) 0;
+  }
+
+  .auth-hero {
+    max-width: none;
+  }
+
+  /* Outranks the identity rule in beauty.css, which loads later. */
+  .auth .auth-title {
+    font-size: clamp(2rem, 9.5vw, 2.5rem);
+  }
+
+  .auth-panel {
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .auth-ring {
+    width: 150%;
+    translate: -32% -42%;
+  }
 }
 
 /* ---- Responsive ---------------------------------------------------------- */
@@ -1852,3 +2140,147 @@
   font-weight: var(--weight-semibold);
   color: var(--text);
 }
+
+/* «Похоже, заканчивается»: the app speaking first, in a card the person can answer. */
+.lifecycle {
+  width: min(100%, 44rem);
+  margin: 0 auto 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 16px);
+  background: var(--surface);
+  text-align: left;
+}
+.lifecycle-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.lifecycle-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.lifecycle-hint,
+.lifecycle-sub,
+.lifecycle-more {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.lifecycle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.lifecycle-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.7rem;
+  align-items: start;
+}
+.lifecycle-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.lifecycle-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.lifecycle-said {
+  color: var(--brand);
+  font-size: var(--text-sm);
+}
+.lifecycle-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+@media (min-width: 40rem) {
+  .lifecycle-item {
+    grid-template-columns: auto 1fr auto;
+  }
+  .lifecycle-actions {
+    grid-column: auto;
+  }
+}
+.lifecycle-more {
+  margin: 0.6rem 0 0;
+}
+
+/* «Вам подойдёт»: same card as the lifecycle banner, with a price and a way in. */
+.recs {
+  width: min(100%, 44rem);
+  margin: 0 auto 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 16px);
+  background: var(--surface);
+  text-align: left;
+}
+.recs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.recs-item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.7rem; align-items: start; }
+.recs-side { display: grid; gap: 0.2rem; justify-items: end; white-space: nowrap; }
+.recs-ask { color: var(--brand); font-size: var(--text-sm); }
+
+/* «Как пользоваться»: the shop's guide on a product, in the chat, the basket and the tracker. */
+.pguide { display: grid; gap: 0.5rem; margin-top: 0.5rem; text-align: left; }
+.pguide--compact { font-size: var(--text-sm); }
+.pguide-title { margin: 0; font-size: 1rem; font-weight: 600; }
+.pguide-body { margin: 0; white-space: pre-wrap; }
+.pguide-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; }
+.pguide-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
+.pguide-figure { margin: 0; }
+.pguide-figure img, .pguide-figure video { width: 100%; border-radius: 12px; display: block; }
+.pguide-figure figcaption { color: var(--text-muted); font-size: var(--text-sm); margin-top: 0.2rem; }
+.pcard-howto { display: block; margin-top: 0.4rem; }
+.pcard-howto-btn { background: none; border: 0; padding: 0; color: var(--brand); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+
+/* Progress: axes before → after, with the number of entries behind each verdict. */
+.progress { display: grid; gap: 0.8rem; }
+.progress-axes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.progress-axis { display: grid; grid-template-columns: 1fr auto auto; gap: 0.8rem; align-items: baseline; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.progress-verdict { color: var(--text-muted); font-size: var(--text-sm); }
+.progress-axis.is-improved .progress-verdict { color: var(--ok, #1a7f4b); }
+.progress-axis.is-worsened .progress-verdict { color: var(--danger, #b3261e); }
+.progress-stats { display: flex; flex-wrap: wrap; gap: 1rem; color: var(--text-muted); font-size: var(--text-sm); }
+.progress-text { margin: 0; line-height: 1.5; }
+
+/* The routine editor. */
+.diary-editor { display: grid; gap: 0.8rem; }
+.diary-editor-head { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; justify-content: space-between; }
+.diary-editor-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+.diary-editor-step { display: grid; gap: 0.45rem; padding: 0.7rem; border: 1px solid var(--line); border-radius: 14px; }
+.diary-editor-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; }
+.diary-editor-tools { display: flex; gap: 0.2rem; }
+.diary-editor-days { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.day-toggle { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 0.15rem 0.55rem; font: inherit; font-size: var(--text-sm); cursor: pointer; color: var(--text-muted); }
+.day-toggle.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.diary-editor-foot { display: flex; gap: 0.5rem; align-items: center; }
+.diary-editor-spacer { flex: 1; }
+.picker { position: relative; }
+.picker-list { position: absolute; z-index: 5; left: 0; right: 0; margin: 0.2rem 0 0; padding: 0.3rem; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.12); max-height: 18rem; overflow: auto; }
+.picker-hit { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.5rem; align-items: center; width: 100%; padding: 0.4rem; background: none; border: 0; border-radius: 8px; text-align: left; font: inherit; cursor: pointer; }
+.picker-hit:hover { background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.picker-value { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; }
+.picker-name { overflow-wrap: anywhere; }
+
+/* ---- Votes, alerts, cart options (2026-09-10) --------------------------- */
+.vote { display: inline-flex; align-items: center; gap: 4px; margin-top: var(--space-2); }
+.vote button { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text-faint); cursor: pointer; font-size: 0.85rem; transition: background var(--fast) var(--ease), color var(--fast) var(--ease); }
+.vote button:hover { background: var(--surface-2); color: var(--text); }
+.vote button[aria-pressed="true"] { background: var(--accent-soft); color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.vote-note { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.vote-note .field-input { flex: 1; min-width: 0; }
+.vote-thanks { color: var(--text-faint); font-size: var(--text-xs); margin-left: 4px; }
+.pcard-alert { border: 0; background: none; color: var(--text-muted); font-size: var(--text-xs); text-decoration: underline dotted; cursor: pointer; padding: 0; }
+.pcard-alert[aria-pressed="true"] { color: var(--brand); text-decoration: none; }
+.cart-options { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.cart-options-row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+.cart-options .field-input { min-width: 10rem; }
+.cart-options-summary { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--text-sm); }

@@ -526,6 +526,25 @@ export function ArrowRightIcon(props: Sized) {
   );
 }
 
+export function EyeIcon(props: Sized) {
+  return (
+    <Glyph {...props}>
+      <path d="M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8s-2.3 4.2-6.2 4.2S1.8 8 1.8 8z" />
+      <circle cx="8" cy="8" r="2.1" />
+    </Glyph>
+  );
+}
+
+export function EyeOffIcon(props: Sized) {
+  return (
+    <Glyph {...props}>
+      <path d="M2.4 2.4l11.2 11.2" />
+      <path d="M6.5 6.6A2.1 2.1 0 0 0 9.4 9.5" />
+      <path d="M4.2 4.5C2.6 5.6 1.8 8 1.8 8s2.3 4.2 6.2 4.2c1.3 0 2.4-.4 3.3-1M6.6 3.9c.5-.1.9-.1 1.4-.1 3.9 0 6.2 4.2 6.2 4.2s-.6 1.2-1.7 2.3" />
+    </Glyph>
+  );
+}
+
 export function ChevronDownIcon(props: Sized) {
   return (
     <Glyph {...props}>

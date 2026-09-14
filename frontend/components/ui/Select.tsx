@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { CheckIcon } from "../icons";
+import GlassSurface from "./GlassSurface";
 
 export interface SelectOption {
   value: string;
@@ -194,7 +195,12 @@ export function Select({
       </button>
 
       {open && (
-        <ul
+        <GlassSurface
+          as="ul"
+          borderRadius={14}
+          backgroundOpacity={0.86}
+          saturation={1.7}
+          displace={8}
           className="select-list"
           id={listId}
           role="listbox"
@@ -220,7 +226,7 @@ export function Select({
               {option.value === value && <CheckIcon size={16} />}
             </li>
           ))}
-        </ul>
+        </GlassSurface>
       )}
     </div>
   );

@@ -3,6 +3,7 @@
 import { createPortal } from "react-dom";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useCallback, useEffect, useId, useRef, useState } from "react";
 import { CheckIcon, CloseIcon } from "../icons";
+import GlassSurface from "./GlassSurface";
 
 export { Select, type SelectOption } from "./Select";
 export {
@@ -131,6 +132,41 @@ export function Checkbox({
   );
 }
 
+/* ---- Tick ---------------------------------------------------------------- */
+
+/**
+ * The tracker's round check. The mark is a path that draws itself; the
+ * control never dims while saving, so a tap reads as done the moment it
+ * lands (the save is optimistic and rolls back on failure).
+ */
+export function Tick({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      className="tick"
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 8.5l3.2 3.2L13 4.8" />
+      </svg>
+    </button>
+  );
+}
+
 /* ---- Switch ------------------------------------------------------------ */
 
 export function Switch({
@@ -245,12 +281,16 @@ export function Dialog({ title, onClose, children, footer, wide }: DialogProps) 
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
+      <GlassSurface
         className={wide ? "dialog dialog-wide" : "dialog"}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         ref={panel}
+        borderRadius={28}
+        backgroundOpacity={0.86}
+        saturation={1.7}
+        displace={10}
       >
         <div className="dialog-head">
           <h2 className="dialog-title" id={titleId}>
@@ -269,7 +309,7 @@ export function Dialog({ title, onClose, children, footer, wide }: DialogProps) 
         <div className="dialog-body">{children}</div>
 
         {footer && <div className="dialog-foot">{footer}</div>}
-      </div>
+      </GlassSurface>
     </div>,
     host,
   );

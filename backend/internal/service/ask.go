@@ -140,11 +140,9 @@ func (s *Service) recordPromptMiss(ctx context.Context, prompt string) {
 }
 
 func buildPlanner(s *Service) planner.Planner {
-	keywords := planner.NewKeywords(s.sources, s.store, s.log)
-
 	if !s.cfg.OpenAI.Enabled() {
 		s.log.Warn("OPENAI_API_KEY is not set: prompts will be split into words instead of understood")
-		return keywords
+		return planner.NewKeywords(s.sources, s.store, s.log)
 	}
 
 	model := planner.NewOpenAI(s.llm, s.sources, s.store, s.log)
@@ -152,5 +150,5 @@ func buildPlanner(s *Service) planner.Planner {
 	limited := planner.NewRateLimited(model, s.cfg.OpenAI.RateLimitPerMinute, s.log)
 	cached := planner.NewCached(s.store, limited, s.sources, s.cfg.OpenAI.Model, s.log)
 
-	return planner.NewFallback(cached, keywords, s.log, s.recordPromptMiss)
+	return planner.NewFallback(cached, s.log, s.recordPromptMiss)
 }

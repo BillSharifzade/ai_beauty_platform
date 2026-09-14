@@ -510,6 +510,19 @@ func (s *Service) Catalogue(
 		products = append(products, product)
 	}
 
+	// How long each lasts and keeps, for the two editable cells of the row.
+	productIDs := make([]int64, 0, len(products))
+	for _, p := range products {
+		productIDs = append(productIDs, p.ID)
+	}
+	info := s.lifecycleInfo(ctx, productIDs)
+	for i := range products {
+		if li, ok := info[products[i].ID]; ok {
+			li := li
+			products[i].Lifecycle = &li
+		}
+	}
+
 	return &dto.CatalogueResponse{
 		Products: products,
 		Total:    total,

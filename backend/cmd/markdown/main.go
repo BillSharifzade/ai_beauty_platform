@@ -39,6 +39,8 @@ func run() int {
 		mode       = flag.String("mode", "", "set the markdown mode first: off, shadow or active")
 		holds      = flag.Int("holds", 10, "how many held decisions to list")
 		show       = flag.Int("show", 12, "how many decisions to list")
+		slow       = flag.Bool("slow", false, "run the slow-mover rule instead of the expiry autopilot")
+		slowMode   = flag.String("slow-mode", "", "set the slow-mover mode first: off, shadow or active")
 	)
 	flag.Parse()
 
@@ -69,6 +71,33 @@ func run() int {
 	}
 
 	engine := markdown.New(pool)
+
+	if *slow || *slowMode != "" {
+		if *slowMode != "" {
+			_, days, _ := engine.SlowPolicy(ctx, tenantID)
+			if days == 0 {
+				days = 45
+			}
+			if err := engine.SetSlowMode(ctx, tenantID, *slowMode, days); err != nil {
+				fmt.Fprintln(os.Stderr, "slow mode:", err)
+				return 1
+			}
+		}
+		res, err := engine.RunSlow(ctx, tenantID, time.Now().UTC().Truncate(24*time.Hour))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "slow movers:", err)
+			return 1
+		}
+		fmt.Printf("залежалось: режим %s, окно %d дн, кандидатов %d, уценено %d, удержано по марже %d, снято %d\n",
+			res.Mode, res.Days, res.Candidates, res.Decided, res.HeldMargin, res.Released)
+		for i, r := range res.Rows {
+			if i == *show {
+				break
+			}
+			fmt.Printf("  %-6s %3d%%  %4d дн без продаж  %-55s остаток %d, цена %.0f\n", r.Status, r.DiscountPct, r.SilentDays, clipName(r.Name, 55), r.Stock, r.Price)
+		}
+		return 0
+	}
 
 	if *mode != "" {
 		if !markdown.ValidMode(*mode) {
@@ -256,4 +285,12 @@ func trunc(s string, n int) string {
 		return s
 	}
 	return string(r[:n-1]) + "…"
+}
+
+func clipName(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + "…"
 }

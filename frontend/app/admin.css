@@ -236,7 +236,7 @@
 }
 
 .admin-inner {
-  animation: page-in var(--normal) var(--ease) both;
+  animation: page-in var(--normal) var(--ease) backwards;
   width: min(var(--admin-column), 100%);
   margin: 0 auto;
   display: flex;
@@ -391,6 +391,31 @@
   font-size: var(--text-sm);
   line-height: var(--leading-relaxed);
   max-width: 64ch;
+}
+
+/* A panel that is nothing but a table: no padding, the rows run edge to
+ * edge and the header sits under the rounded top. Wide tables scroll
+ * inside it; the page never scrolls sideways. */
+.panel--table {
+  padding: 0;
+  overflow: auto;
+}
+
+.panel--table > .table,
+.panel--table > .users-table {
+  min-width: 40rem;
+}
+
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
 }
 
 /* Two panels side by side when there is room, one under the other when not. */
@@ -1220,7 +1245,9 @@
 @media (max-width: 60rem) {
   .admin {
     grid-template-columns: 1fr;
-    overflow-x: hidden;
+    /* `clip`, not `hidden`: hidden makes the other axis scroll and the shell
+     * a scroll container, and the sticky top bar then sticks to nothing. */
+    overflow-x: clip;
   }
 
   .admin-main {
@@ -1333,3 +1360,22 @@
     justify-self: start;
   }
 }
+
+/* Two numbers on a catalogue row: the product's own, over the kind's in faint. */
+.lc-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.lc-input {
+  width: 4.2rem;
+}
+
+/* The guide editor: form on the left, the buyer's view on the right. */
+.guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 60rem) { .guide-grid { grid-template-columns: 1fr; } }
+.guide-steps-edit, .guide-media-edit { list-style: none; margin: 0.4rem 0; padding: 0; display: grid; gap: 0.4rem; }
+.guide-steps-edit li { display: grid; grid-template-columns: 1fr 2fr auto; gap: 0.4rem; align-items: center; }
+.guide-media-edit li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.4rem; align-items: center; }
+.guide-foot { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.8rem; }

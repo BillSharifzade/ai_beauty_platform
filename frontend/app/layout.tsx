@@ -4,12 +4,11 @@ import "./globals.css";
 import "./ui.css";
 import "./app.css";
 import "./admin.css";
-import "./landing.css";
-import "./product.css";
 import "./analytics.css";
 import "./charts.css";
 import "./diary.css";
 import "./beauty.css";
+import "./glass-surface.css";
 
 // The font files live in the repository rather than being fetched from Google
 // at build time. next/font/google downloads them during `next build`, so a host

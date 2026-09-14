@@ -2,6 +2,7 @@ package skin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -559,21 +560,41 @@ func (s *Service) Annotate(ctx context.Context, r *Routine) error {
 	type meta struct {
 		brand, image, ptype string
 		volume              float64
+		guide               *StepProductGuide
 	}
 	info := map[int64]meta{}
 	if len(ids) > 0 {
 		rows, err := s.pool.Query(ctx, `
-			SELECT id, COALESCE(brand, ''), COALESCE(image_url, ''), COALESCE(product_type, ''), COALESCE(volume_ml, 0)::float8
-			  FROM products WHERE id = ANY($1::bigint[])`, ids)
+			SELECT p.id, COALESCE(p.brand, ''), COALESCE(p.image_url, ''), COALESCE(p.product_type, ''), COALESCE(p.volume_ml, 0)::float8,
+			       g.title, g.body, g.steps, g.media
+			  FROM products p
+			  LEFT JOIN product_guides g ON g.ext_id = p.ext_id
+			 WHERE p.id = ANY($1::bigint[])`, ids)
 		if err != nil {
 			return fmt.Errorf("annotate: %w", err)
 		}
 		for rows.Next() {
 			var id int64
 			var m meta
-			if err := rows.Scan(&id, &m.brand, &m.image, &m.ptype, &m.volume); err != nil {
+			var title, body *string
+			var steps, media []byte
+			if err := rows.Scan(&id, &m.brand, &m.image, &m.ptype, &m.volume, &title, &body, &steps, &media); err != nil {
 				rows.Close()
 				return err
+			}
+			if title != nil || body != nil {
+				g := &StepProductGuide{Steps: []GuideStepItem{}, Media: []GuideMediaItem{}}
+				if title != nil {
+					g.Title = *title
+				}
+				if body != nil {
+					g.Body = *body
+				}
+				_ = json.Unmarshal(steps, &g.Steps)
+				_ = json.Unmarshal(media, &g.Media)
+				if g.Title != "" || g.Body != "" || len(g.Steps) > 0 || len(g.Media) > 0 {
+					m.guide = g
+				}
 			}
 			info[id] = m
 		}
@@ -585,6 +606,7 @@ func (s *Service) Annotate(ctx context.Context, r *Routine) error {
 		m := info[st.ProductID]
 		if st.ProductID != 0 {
 			st.Brand, st.ImageURL, st.ProductType, st.VolumeML = m.brand, m.image, m.ptype, m.volume
+			st.ProductGuide = m.guide
 		}
 		if r.TimeOfDay == "makeup" {
 			if st.Guide != nil {

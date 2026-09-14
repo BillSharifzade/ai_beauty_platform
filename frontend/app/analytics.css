@@ -639,3 +639,152 @@
 
   a[href]::after { content: ""; }
 }
+
+/* A row of mode buttons with a number beside them. */
+.an-switch-row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin: 0.6rem 0 0.8rem; }
+
+/* ---- Что спрашивают (2026-09-10) ---------------------------------------- */
+.prompts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.prompts-filter { max-width: 22rem; }
+.prompt-list { display: flex; flex-direction: column; }
+.prompt-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.prompt-row:first-child { border-top: 0; }
+.prompt-rank { color: var(--text-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.prompt-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.prompt-text > span:first-child { overflow-wrap: anywhere; }
+.prompt-bar { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.prompt-bar i { display: block; height: 100%; border-radius: 2px; background: var(--chart-1); }
+.prompt-bar--miss i { background: var(--warn); }
+.prompt-num { text-align: right; font-variant-numeric: tabular-nums; }
+.prompt-num small { display: block; color: var(--text-faint); font-size: var(--text-xs); }
+@media (max-width: 64rem) {
+  .prompts-grid { grid-template-columns: 1fr; }
+}
+
+/* ---- Gaps matrix (2026-09-10) ------------------------------------------ */
+.gaps-wrap { overflow-x: auto; }
+.gaps-cell { min-width: 5rem; }
+.gaps-cell--thin { background: var(--warn-soft); }
+.gaps-cell--hole { background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-semibold); }
+
+/* ---- Admin lists redone (2026-09-14) ------------------------------------ */
+
+/* A toolbar over a table: search, filters, the export on the right. */
+.an-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.an-toolbar .field-input { width: auto; min-width: 12rem; }
+.an-toolbar-spacer { flex: 1 1 auto; }
+
+/* The first cell of a product or brand row: a name over a quiet line. */
+.an-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.an-name > span:first-child { overflow-wrap: anywhere; }
+.an-name small { color: var(--text-faint); font-size: var(--text-xs); }
+
+/* Who: initials in a circle beside a phone, for the dialogue rows. */
+.an-who { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.an-who i {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-style: normal;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-semibold);
+}
+
+/* A share drawn beside its number: in stock of all, sold of stocked. */
+.an-share { display: inline-flex; align-items: center; gap: var(--space-2); justify-content: flex-end; }
+.an-share-track { width: 4.5rem; height: 5px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.an-share-fill { display: block; height: 100%; border-radius: 3px; background: var(--chart-1); }
+.an-share-fill--muted { background: var(--chart-4); }
+.an-share-fill--warn { background: var(--warn); }
+
+/* A quote from a dialogue: the buyer's own words, set apart. */
+.an-quote {
+  display: block;
+  max-width: 44ch;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Variant chips inside a family row. */
+.an-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.an-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.an-chip small { color: var(--text-faint); }
+.an-chip--out { color: var(--text-faint); border-style: dashed; }
+
+/* Promotions: one card per promotion instead of a text line. */
+.promo-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.promo-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.promo-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+.promo-card--active { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.promo-title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-weight: var(--weight-medium); }
+.promo-offer {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.promo-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); }
+.promo-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+
+/* The promotion form: fields in labelled rows, two to a line when wide. */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space-3) var(--space-4); }
+.form-grid .field { min-width: 0; }
+.form-grid--wide { grid-column: 1 / -1; }
+
+/* The gaps matrix as a heat map: the colour is the count. */
+.gaps-table th:first-child, .gaps-table td:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.gaps-cell { min-width: 5.5rem; text-align: center !important; font-variant-numeric: tabular-nums; }
+.gaps-cell small { display: block; color: var(--text-faint); font-size: var(--text-xs); font-weight: var(--weight-normal); }
+.gaps-cell--ok { background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.gaps-cell--thin { background: var(--warn-soft); color: var(--warn); font-weight: var(--weight-medium); }
+.gaps-cell--hole { background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-semibold); }
+.gaps-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); color: var(--text-muted); font-size: var(--text-xs); }
+.gaps-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }

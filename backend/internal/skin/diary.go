@@ -43,6 +43,16 @@ type Profile struct {
 	AvoidINCI []string `json:"avoid_inci"`
 
 	Budget float64 `json:"budget,omitempty"`
+
+	// The cycle, only for people who turned it on; the length and the last
+	// start are enough to place today.
+	CycleOptIn  bool   `json:"cycle_opt_in"`
+	CycleLength int    `json:"cycle_length,omitempty"`
+	CycleLastOn string `json:"cycle_last_on,omitempty"`
+
+	// Season is the weather mode the plan is built in (winter, summer, mid).
+	// Set by the caller from today's weather, never stored.
+	Season string `json:"-"`
 }
 
 // Entry is one day, as reported.
@@ -287,6 +297,29 @@ type RoutineStep struct {
 	VolumeML    float64 `json:"volume_ml,omitempty"`
 	Guide       *Guide  `json:"guide,omitempty"`
 	DaysSupply  int     `json:"days_supply,omitempty"`
+
+	// ProductGuide is the shop's own guide for this product, when written:
+	// it stands above the step's generic guide.
+	ProductGuide *StepProductGuide `json:"product_guide,omitempty"`
+}
+
+// StepProductGuide is a product's guide as a step shows it.
+type StepProductGuide struct {
+	Title string           `json:"title"`
+	Body  string           `json:"body"`
+	Steps []GuideStepItem  `json:"steps"`
+	Media []GuideMediaItem `json:"media"`
+}
+
+type GuideStepItem struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+type GuideMediaItem struct {
+	Kind    string `json:"kind"`
+	URL     string `json:"url"`
+	Caption string `json:"caption,omitempty"`
 }
 
 // Routine is a week of care, assembled from what is actually on the shelf.
@@ -372,7 +405,7 @@ func (s *Service) Suggest(ctx context.Context, sourceID int16, p Profile, timeOf
 			continue
 		}
 
-		cand, err := s.pickProduct(ctx, sourceID, types, p, budgetLeft, timeOfDay, step == "защита")
+		cand, err := s.pickProduct(ctx, sourceID, step, types, p, budgetLeft, timeOfDay, step == "защита")
 		if err != nil {
 			return nil, err
 		}
@@ -554,11 +587,24 @@ func timingNotice(timeOfDay string, u *Usage) string {
 //   - Sunscreen is the protection step and nothing else. A cream with SPF that
 //     the catalogue files under «крем для лица» used to land on the
 //     moisturiser step, and the morning had two sunscreens and no moisturiser.
-func (s *Service) pickProduct(ctx context.Context, sourceID int16, types []string, p Profile, budgetLeft float64,
-	timeOfDay string, protection bool) (*product, error) {
+func (s *Service) pickProduct(ctx context.Context, sourceID int16, step string, types []string, p Profile,
+	budgetLeft float64, timeOfDay string, protection bool) (*product, error) {
 	max := budgetLeft
 	if math.IsInf(max, 1) {
 		max = 1e9
+	}
+
+	// The cards first, where they have been written: they say what step a
+	// product is and whose skin it is for, which the list of shop spellings
+	// below can only approximate.
+	if code := stepCodes[step]; code != "" {
+		cand, err := s.pickByCard(ctx, sourceID, code, p, max, timeOfDay)
+		if err != nil {
+			return nil, err
+		}
+		if cand != nil {
+			return cand, nil
+		}
 	}
 
 	row := s.pool.QueryRow(ctx, `
@@ -619,6 +665,88 @@ func (s *Service) pickProduct(ctx context.Context, sourceID int16, types []strin
 			return nil, nil
 		}
 		return nil, fmt.Errorf("pick product: %w", err)
+	}
+	return &out, nil
+}
+
+// stepCodes maps the routine's step names onto the product cards' vocabulary.
+var stepCodes = map[string]string{
+	"очищение":      "cleanse",
+	"тонизирование": "tone",
+	"актив":         "treat",
+	"увлажнение":    "moisturise",
+	"защита":        "protect",
+}
+
+// kindOrder ranks the kinds within a step where the order is advice: the
+// cleansing step is a wash first and micellar water last.
+var kindOrder = map[string][]string{
+	"cleanse": {"гель для умывания", "пенка для умывания", "мусс для умывания", "гель", "пенка",
+		"мусс", "гидрофильное масло", "гидрофильный бальзам", "мицеллярная вода"},
+}
+
+// pickByCard is pickProduct over the product cards.
+//
+// The step by the card's step rather than by a list of the shop's spellings
+// of it; the skin by what the card says the product is made for — empty is
+// «any» — rather than by a tag that read «all five» on nine products in ten;
+// the concerns by what the card says it addresses. Same constraints as the
+// query it stands in for: in stock, within what is left of the budget, none
+// of the avoided actives, the right half of the day.
+func (s *Service) pickByCard(ctx context.Context, sourceID int16, step string, p Profile, max float64,
+	timeOfDay string) (*product, error) {
+	avoid := make([]string, 0, len(p.AvoidINCI))
+	for _, a := range p.AvoidINCI {
+		avoid = append(avoid, strings.ToLower(a))
+	}
+
+	row := s.pool.QueryRow(ctx, `
+		SELECT p.id, p.name, p.price,
+		       COALESCE((SELECT array_agg(el->>'inci')
+		                   FROM jsonb_array_elements(f.actives) el), '{}'::text[])
+		  FROM products p
+		  JOIN product_profiles f ON f.ext_id = p.ext_id
+		 WHERE p.source = $1
+		   AND p.deleted_at IS NULL
+		   AND p.stock > 0
+		   AND p.price <= $2
+		   AND f.step = $3
+		   AND f.area IN ('face', 'any')
+		   AND NOT f.is_decorative
+		   -- A card the source text does not support is not advice.
+		   AND f.confidence >= 0.5
+		   AND ($4::text IS NULL OR cardinality(f.skin_types) = 0 OR $4 = ANY(f.skin_types))
+		   AND NOT EXISTS (
+		       SELECT 1 FROM jsonb_array_elements(f.actives) el
+		        WHERE lower(el->>'inci') = ANY($5::text[])
+		   )
+		   AND NOT ($6::text = 'morning' AND f.usage_time = 'evening')
+		   AND NOT ($6::text = 'evening' AND f.usage_time = 'morning')
+		 ORDER BY
+		   ($4::text IS NOT NULL AND $4 = ANY(f.skin_types)) DESC,
+		   (SELECT count(*) FROM unnest(f.concerns) c WHERE c = ANY($7::text[])) DESC,
+		   -- A wash before micellar water for the cleansing step: both are
+		   -- cleansers, and only one of them is what a person washes with.
+		   COALESCE(array_position($8::text[], f.kind), 99),
+		   (jsonb_array_length(f.actives) > 0) DESC,
+		   -- Well-read cards before thin ones, as a bucket: a 0.90 must not
+		   -- beat a 0.88 before the price is even looked at.
+		   (f.confidence >= 0.6) DESC,
+		   -- The season: cold dry air wants the richer texture, heat the
+		   -- lighter one. A preference among fits, never a filter.
+		   CASE WHEN $9 = 'winter' AND f.texture IN ('cream', 'balm', 'oil', 'milk') THEN 0
+		        WHEN $9 = 'summer' AND f.texture IN ('gel', 'water', 'lotion', 'foam') THEN 0
+		        ELSE 1 END,
+		   p.price
+		 LIMIT 1`,
+		sourceID, max, step, nullString(p.SkinType), avoid, timeOfDay, nonNil(p.Concerns), kindOrder[step], p.Season)
+
+	var out product
+	if err := row.Scan(&out.ID, &out.Name, &out.Price, &out.INCI); err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("pick by card: %w", err)
 	}
 	return &out, nil
 }

@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { RequestError } from "@/lib/api";
 import type { SkinProfile } from "@/lib/types";
-import { Button, Field, TextInput } from "@/components/ui";
+import { Button, TextInput } from "@/components/ui";
 import { CloseIcon } from "@/components/icons";
 
-/** The shop's own codes (skin_types), with the words a person would use. */
-const SKIN_TYPES: { code: string; label: string }[] = [
-  { code: "dry", label: "Сухая" },
-  { code: "normal", label: "Нормальная" },
-  { code: "combination", label: "Комбинированная" },
-  { code: "oily", label: "Жирная" },
-  { code: "sensitive", label: "Чувствительная" },
+/** The shop's own codes (skin_types), each with the feeling that names it. */
+const SKIN_TYPES: { code: string; label: string; hint: string }[] = [
+  { code: "dry", label: "Сухая", hint: "стягивает после умывания, шелушится" },
+  { code: "normal", label: "Нормальная", hint: "ровная, без блеска и стянутости" },
+  { code: "combination", label: "Комбинированная", hint: "блестит Т-зона, щёки сухие" },
+  { code: "oily", label: "Жирная", hint: "блеск к середине дня, поры" },
+  { code: "sensitive", label: "Чувствительная", hint: "краснеет и реагирует на новое" },
 ];
 
 /** The shop's own codes (skin_concerns). */
@@ -45,6 +45,9 @@ export function ProfileForm({
   const [avoid, setAvoid] = useState<string[]>(profile.avoid_inci);
   const [avoidDraft, setAvoidDraft] = useState("");
   const [budget, setBudget] = useState(profile.budget ? String(profile.budget) : "");
+  const [cycleOn, setCycleOn] = useState(profile.cycle_opt_in ?? false);
+  const [cycleLength, setCycleLength] = useState(profile.cycle_length ? String(profile.cycle_length) : "28");
+  const [cycleLast, setCycleLast] = useState(profile.cycle_last_on ?? "");
 
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -69,6 +72,9 @@ export function ProfileForm({
         concerns: Array.from(concerns),
         avoid_inci: avoid,
         budget: budget ? Number(budget) : undefined,
+        cycle_opt_in: cycleOn,
+        cycle_length: cycleOn ? Number(cycleLength) : undefined,
+        cycle_last_on: cycleOn && cycleLast ? cycleLast : undefined,
       });
       setSaved(true);
     } catch (err) {
@@ -79,28 +85,34 @@ export function ProfileForm({
   };
 
   return (
-    <div className="card diary-profile">
-      <div className="diary-profile-row">
-        <span className="label">Тип кожи</span>
-        <div className="diary-context" role="radiogroup" aria-label="Тип кожи">
+    <div className="card pf">
+      <div className="pf-block">
+        <div className="pf-block-head">
+          <strong>Тип кожи</strong>
+          <span>{skinType ? "выбрано" : "одно из пяти"}</span>
+        </div>
+        <div className="choice-grid" role="radiogroup" aria-label="Тип кожи">
           {SKIN_TYPES.map((item) => (
             <button
               key={item.code}
               type="button"
               role="radio"
-              className="chip"
+              className="choice"
               aria-checked={skinType === item.code}
-              aria-pressed={skinType === item.code}
               onClick={() => setSkinType(skinType === item.code ? "" : item.code)}
             >
-              {item.label}
+              <strong>{item.label}</strong>
+              <span>{item.hint}</span>
             </button>
           ))}
         </div>
       </div>
 
-      <div className="diary-profile-row">
-        <span className="label">Что беспокоит</span>
+      <div className="pf-block">
+        <div className="pf-block-head">
+          <strong>Что беспокоит</strong>
+          <span>{concerns.size ? `${concerns.size} из ${CONCERNS.length}` : "можно несколько"}</span>
+        </div>
         <div className="diary-context">
           {CONCERNS.map((item) => (
             <button
@@ -123,41 +135,34 @@ export function ProfileForm({
         </div>
       </div>
 
-      <div className="diary-profile-row">
-        <Field
-          label="Не использовать"
-          hint="Ингредиенты по INCI, которые план обойдёт стороной — например, Retinol или Parfum"
-        >
-          {(id) => (
-            <div className="row">
-              <TextInput
-                id={id}
-                value={avoidDraft}
-                placeholder="Retinol"
-                onChange={(event) => setAvoidDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addAvoid();
-                  }
-                }}
-              />
-              <Button variant="secondary" onClick={addAvoid} disabled={!avoidDraft.trim()}>
-                Добавить
-              </Button>
-            </div>
-          )}
-        </Field>
+      <div className="pf-block">
+        <div className="pf-block-head">
+          <strong>Не использовать</strong>
+          <span>ингредиенты по INCI — план обойдёт их стороной</span>
+        </div>
+        <div className="row">
+          <TextInput
+            value={avoidDraft}
+            placeholder="Например: Retinol, Parfum"
+            aria-label="Ингредиент, которого избегать"
+            onChange={(event) => setAvoidDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                addAvoid();
+              }
+            }}
+          />
+          <Button variant="secondary" onClick={addAvoid} disabled={!avoidDraft.trim()}>
+            Добавить
+          </Button>
+        </div>
         {avoid.length > 0 && (
           <div className="diary-inci">
             {avoid.map((name) => (
               <span className="grant" key={name}>
                 {name}
-                <button
-                  type="button"
-                  aria-label={`Убрать ${name}`}
-                  onClick={() => setAvoid(avoid.filter((v) => v !== name))}
-                >
+                <button type="button" aria-label={`Убрать ${name}`} onClick={() => setAvoid(avoid.filter((v) => v !== name))}>
                   <CloseIcon size={12} />
                 </button>
               </span>
@@ -166,25 +171,43 @@ export function ProfileForm({
         )}
       </div>
 
-      <div className="diary-profile-row">
-        <Field
-          label="Ориентир по бюджету"
-          hint="На весь набор, в сомони. Пусто — без ограничения"
-        >
-          {(id) => (
-            <TextInput
-              id={id}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={10}
-              value={budget}
-              placeholder="500"
-              onChange={(event) => setBudget(event.target.value)}
-              style={{ maxWidth: "12rem" }}
-            />
-          )}
-        </Field>
+      <div className="pf-block">
+        <div className="pf-block-head">
+          <strong>Ориентир по бюджету</strong>
+          <span>на весь набор; пусто — без ограничения</span>
+        </div>
+        <div className="pf-budget">
+          <TextInput
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={10}
+            value={budget}
+            placeholder="500"
+            aria-label="Бюджет, сомони"
+            onChange={(event) => setBudget(event.target.value)}
+          />
+          <span className="muted text-sm">сомони</span>
+        </div>
+      </div>
+
+      <div className="pf-block">
+        <div className="pf-block-head">
+          <strong>Цикл</strong>
+          <span>по желанию; выключите — и данные удалятся</span>
+        </div>
+        <label className="row">
+          <input type="checkbox" checked={cycleOn} onChange={(e) => setCycleOn(e.target.checked)} />
+          <span className="text-sm">Учитывать фазу цикла в советах дня (кожа в разные недели ведёт себя по-разному)</span>
+        </label>
+        {cycleOn && (
+          <div className="cycle-fields">
+            <TextInput type="number" inputMode="numeric" min={20} max={40} value={cycleLength} aria-label="Длина цикла, дней" onChange={(e) => setCycleLength(e.target.value)} />
+            <span className="muted text-sm">дней в цикле</span>
+            <TextInput type="date" value={cycleLast} aria-label="Первый день последнего цикла" max={new Date().toISOString().slice(0, 10)} onChange={(e) => setCycleLast(e.target.value)} />
+            <span className="muted text-sm">первый день последнего</span>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -193,10 +216,8 @@ export function ProfileForm({
         </p>
       )}
 
-      <div className="diary-actions">
-        <span className="muted text-sm">
-          После сохранения план соберётся заново сам.
-        </span>
+      <div className="pf-foot">
+        <span className="muted text-sm">После сохранения план соберётся заново сам.</span>
         <div className="row">
           {saved && <span className="diary-saved">Сохранено</span>}
           <Button variant="primary" busy={busy} onClick={() => void save()}>

@@ -29,7 +29,7 @@ import (
 const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 15 * time.Second
-	writeTimeout      = 30 * time.Second
+	writeTimeout = 5 * time.Minute // a free hosted planner can take a minute or two
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
 )
@@ -118,6 +118,9 @@ func run() int {
 		// Photographs, voice and the skin diary. Behind auth because all three
 		// are about one person: a diary is personal, and a recognition request
 		// carries a photograph of someone's bathroom shelf.
+		// The diary's photos use the chat service's files store, marked private.
+		beauty.Upload = svc.SaveUpload
+		beauty.MarkPrivate = svc.MarkPrivate
 		beauty.Routes(private)
 
 		// Hayat Refresh: the buyer's side of the take-back programme. The
@@ -125,6 +128,38 @@ func run() int {
 		refreshH := handler.NewRefresh(pool)
 		refreshH.Routes(private)
 
+		private.Get("/chat/suggestions", h.Suggestions)
+
+		// What runs out and what to do about it, and the notification centre.
+		private.Get("/me/lifecycle", h.Lifecycle)
+		private.Post("/me/lifecycle/{lifecycleID}/answer", h.AnswerLifecycle)
+		private.Get("/me/notifications", h.Notifications)
+		private.Get("/me/profile", h.Profile360)
+		private.Get("/products/{productID}/guide", h.ProductGuide)
+
+		// What buyers say. Reading is open to any signed-in person; writing
+		// is checked against their purchases inside the service.
+		private.Get("/products/{productID}/reviews", h.ProductReviews)
+		private.Post("/products/{productID}/reviews", h.SaveReview)
+		private.Delete("/products/{productID}/reviews/mine", h.DeleteMyReview)
+		private.Get("/reviews/summary", h.ReviewSummaries)
+		private.Get("/me/purchases", h.Purchases)
+		private.Post("/me/files", h.UploadReviewPhoto)
+		private.Get("/me/progress/narrative", h.ProgressNarrative)
+		private.Get("/me/recommendations", h.Recommendations)
+		private.Post("/me/notes", h.AddNote)
+		private.Delete("/me/notes/{noteID}", h.DeleteNote)
+		private.Put("/me/settings", h.SetMemory)
+		private.Post("/me/events", h.RecordEvent)
+		private.Get("/me/alerts", h.PriceAlerts)
+		private.Post("/products/{productID}/alert", h.SetPriceAlert)
+		private.Delete("/products/{productID}/alert", h.DeletePriceAlert)
+		private.Get("/me/family", h.Family)
+		private.Post("/me/family", h.SaveFamilyMember)
+		private.Put("/me/family/{memberID}", h.SaveFamilyMember)
+		private.Delete("/me/family/{memberID}", h.DeleteFamilyMember)
+		private.Post("/sessions/{sessionID}/messages/{messageID}/vote", h.VoteMessage)
+		private.Post("/me/notifications/{notificationID}", h.MarkNotification)
 		private.Post("/sessions", h.CreateSession)
 		private.Get("/sessions", h.ListSessions)
 		private.Get("/sessions/{sessionID}", h.GetSession)
@@ -202,6 +237,13 @@ func run() int {
 
 			admin.Get("/misses", h.Misses)
 			admin.Get("/prompt-misses", h.PromptMisses)
+			admin.Get("/admin/prompts", h.TopPrompts)
+			admin.Get("/admin/lifecycle/defaults", h.LifecycleDefaults)
+			admin.Put("/admin/lifecycle/defaults/{step}", h.SetLifecycleDefault)
+			admin.Patch("/admin/products/{productID}/lifecycle", h.SetProductLifecycle)
+			admin.Post("/admin/lifecycle/rebuild", h.RebuildLifecycles)
+			admin.Post("/admin/files", h.UploadFile)
+			admin.Put("/admin/products/{productID}/guide", h.SaveProductGuide)
 		})
 
 		// Everything that changes who may do what, plus the demo catalogue
@@ -210,6 +252,8 @@ func run() int {
 			owner.Use(appmiddleware.RequireRole(svc, handler.WriteError, dto.RoleSuperadmin))
 
 			owner.Get("/admin/users", h.ListAdminUsers)
+			owner.Get("/admin/users/{userID}/profile", h.AdminProfile360)
+			owner.Post("/admin/users/{userID}/notes", h.AdminAddNote)
 			owner.Put("/admin/users/{userID}/role", h.SetUserRole)
 
 			// Binding an account to a shopper id in the sales history hands
@@ -228,6 +272,9 @@ func run() int {
 	// credential, not a person holding a cookie, and letting either stand in
 	// for the other would mean a stolen cookie could drive the protocol.
 	handler.NewCommerce(commerce.NewService(pool)).Routes(r)
+
+	// Uploaded files — guide photos and videos — by unguessable id.
+	r.Get("/files/{fileID}", h.ServeFile)
 
 	r.Post("/chat", h.Chat)
 	r.Post("/ask", h.Ask)

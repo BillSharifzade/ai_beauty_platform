@@ -14,6 +14,7 @@
 package report
 
 import (
+	"beauty-ai/internal/insight"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -54,6 +55,10 @@ type Facts struct {
 	// Stock that will expire before it can plausibly sell. The one number in
 	// this report that is a loss already taken rather than a decision made.
 	Expiring []ExpiringLine `json:"expiring"`
+
+	// Kinds that jumped or fell against the same weekday of the last four
+	// weeks: the morning's «что случилось», with the numbers it is judged by.
+	Anomalies []insight.Anomaly `json:"anomalies,omitempty"`
 
 	// What the markdown agent decided about that stock. Held beside the losses
 	// rather than inside them: the first is what the shelf is doing, the second
@@ -212,6 +217,7 @@ func (b *Builder) Build(ctx context.Context, tenantID int64, day time.Time) (*Fa
 		return nil, err
 	}
 
+	f.Anomalies, _ = insight.New(b.pool).Anomalies(ctx, tenantID, day)
 	f.Ideas = b.ideas(f)
 
 	return f, nil

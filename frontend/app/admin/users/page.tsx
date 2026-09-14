@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, RequestError } from "@/lib/api";
 import type { AdminUser, SourceView, UserRole } from "@/lib/types";
@@ -240,7 +242,9 @@ export default function UsersPage() {
                         {initials(user.name || user.phone)}
                       </span>
                       <span className="user-cell-text">
-                        <strong>{user.name || "Без имени"}</strong>
+                        <strong>
+                          <Link href={`/admin/users/${user.id}`}>{user.name || "Без имени"}</Link>
+                        </strong>
                         <span className="tabular an-muted">{user.phone}</span>
                       </span>
                     </span>

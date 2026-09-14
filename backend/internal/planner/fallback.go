@@ -10,22 +10,34 @@ import (
 )
 
 type Fallback struct {
-	primary   Planner
-	secondary Planner
-	log       *zap.Logger
-	onFail    func(ctx context.Context, prompt string)
+	primary Planner
+	log     *zap.Logger
+	onFail  func(ctx context.Context, prompt string)
 }
 
-func NewFallback(primary, secondary Planner, log *zap.Logger, onFail func(context.Context, string)) *Fallback {
-	return &Fallback{primary: primary, secondary: secondary, log: log, onFail: onFail}
+func NewFallback(primary Planner, log *zap.Logger, onFail func(context.Context, string)) *Fallback {
+	return &Fallback{primary: primary, log: log, onFail: onFail}
 }
 
-// Plan degrades to keywords only when the model could not answer at all.
+// ErrModelDown is the planner saying it could not ask the model at all — a
+// failed lookup, a refused connection, a spent rate limit. The service turns
+// it into a sentence for the buyer; nothing turns it into a list.
+type ErrModelDown struct{ Cause error }
+
+func (e *ErrModelDown) Error() string { return "model unavailable: " + e.Cause.Error() }
+func (e *ErrModelDown) Unwrap() error { return e.Cause }
+
+// Plan records what the model could not answer and refuses to answer for it.
 //
 // An empty plan is an answer, not a failure: the model read the request and
-// had nothing to put on the list. Splitting the phrase into words in that case
-// is what turned "собираюсь в сша, что мне купить?" into a list of "собираюсь"
-// and "сша" — two words no shop stocks, presented as a task half done.
+// had nothing to put on the list. A failure is different, and this used to
+// degrade to the keyword planner: the sentence split into words, the words
+// that happen to appear in product names kept, and a basket built from them.
+// «Подберите уход из 5 ступеней, у меня жирная кожа…» became the positions
+// «уход» and «кожа», a hair mask and a toner, on a day the resolver could not
+// find api.openai.com. A list built out of words is not a degraded answer, it
+// is a wrong one wearing the right clothes; the honest answer is that the
+// model is down, and the buyer should try again in a minute.
 func (f *Fallback) Plan(ctx context.Context, messages []dto.Message, source dto.Source) (*Plan, error) {
 	prompt := lastUserMessage(messages)
 
@@ -43,13 +55,13 @@ func (f *Fallback) Plan(ctx context.Context, messages []dto.Message, source dto.
 		return plan, nil
 	}
 
-	f.log.Warn("planner failed, falling back to keywords",
+	f.log.Warn("planner failed; the buyer is told the model is down",
 		zap.String("prompt", prompt),
 		zap.Error(err),
 	)
 	f.miss(ctx, prompt)
 
-	return f.secondary.Plan(ctx, messages, source)
+	return nil, &ErrModelDown{Cause: err}
 }
 
 func (f *Fallback) miss(ctx context.Context, prompt string) {

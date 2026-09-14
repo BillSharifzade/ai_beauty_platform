@@ -19,6 +19,7 @@ import { Kpi } from "@/components/charts/Kpi";
 import { useSeries } from "@/components/charts/useSeries";
 import { expiringHint } from "@/components/charts/expiring";
 import { ExportButton } from "@/components/ExportButton";
+import { Signals } from "@/components/admin/Signals";
 import type { Sheet, WorkbookMeta } from "@/lib/xlsx";
 
 const PERIODS = [
@@ -621,6 +622,8 @@ export default function Dashboard() {
           </section>
         )
       )}
+
+      <Signals />
 
       {data && (
         <p className="an-foot">

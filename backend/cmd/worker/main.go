@@ -77,7 +77,7 @@ func run() int {
 	client := llm.New(llm.Config{
 		APIKey:      cfg.OpenAI.APIKey,
 		Model:       cfg.OpenAI.LightModel(),
-		Endpoint:    cfg.OpenAI.Endpoint,
+		Endpoint:    cfg.OpenAI.LightEndpoint(),
 		Temperature: cfg.OpenAI.Temperature,
 		Timeout:     60 * time.Second,
 	})
@@ -109,6 +109,8 @@ func run() int {
 	// the repeat model expects to run out, for anyone with a subscribed
 	// browser and a till-roll identity.
 	go push.NewRepeatDue(pool, log, sender).Run(ctx, 10*time.Minute)
+	go push.NewLifecycleDue(pool, log, sender).Run(ctx, 10*time.Minute)
+	go push.NewPriceAlerts(pool, log, sender).Run(ctx, 30*time.Minute)
 
 	log.Info("worker started",
 		zap.Bool("telegram", bot.Enabled()),
@@ -399,6 +401,16 @@ func renderDigest(f *report.Facts, narrative string) string {
 		}
 	}
 
+	if len(f.Anomalies) > 0 {
+		add("\nНеобычно вчера:\n")
+		for _, x := range f.Anomalies {
+			word := "скачок"
+			if x.Direction == "drop" {
+				word = "провал"
+			}
+			add("  · %s — %s: %d шт против обычных %.0f\n", x.Kind, word, x.Units, x.Expected)
+		}
+	}
 	if len(f.Ideas) > 0 {
 		add("\nПредложения:\n")
 		for _, idea := range f.Ideas {
@@ -443,6 +455,13 @@ func refreshForecasts(ctx context.Context, pool *pgxpool.Pool, log *zap.Logger) 
 		if err != nil {
 			log.Warn("markdown pass failed", zap.String("tenant", t.code), zap.Error(err))
 			continue
+		}
+		if slow, err := discounts.RunSlow(ctx, t.id, time.Now().UTC().Truncate(24*time.Hour)); err != nil {
+			log.Warn("slow-mover pass failed", zap.String("tenant", t.code), zap.Error(err))
+		} else {
+			log.Info("slow-mover pass", zap.String("tenant", t.code), zap.String("mode", slow.Mode),
+				zap.Int("candidates", slow.Candidates), zap.Int("decided", slow.Decided),
+				zap.Int("held_margin", slow.HeldMargin), zap.Int("released", slow.Released))
 		}
 		log.Info("markdown pass",
 			zap.String("tenant", t.code),

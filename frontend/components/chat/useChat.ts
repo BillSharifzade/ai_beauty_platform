@@ -10,6 +10,7 @@ import type {
   SessionStage,
   SessionSummary,
   VisionResult,
+  CartOptions,
 } from "@/lib/types";
 
 /**
@@ -315,13 +316,13 @@ export function useChat(onSignedOut: () => void) {
     }
   }, []);
 
-  const confirmCart = useCallback(async (redeemPoints = 0) => {
+  const confirmCart = useCallback(async (redeemPoints = 0, options?: CartOptions) => {
     if (activeId === null) return false;
 
     setBusy(true);
     setError(null);
     try {
-      const response = await api.confirmCart(activeId, redeemPoints);
+      const response = await api.confirmCart(activeId, redeemPoints, options);
       setCart(response.cart);
 
       // The chat closes here. The composer reads this and stops accepting
@@ -410,6 +411,7 @@ export function useChat(onSignedOut: () => void) {
     removeSession,
     signOut,
     confirmCart,
+    sessionId: activeId,
     clearError: () => setError(null),
 
     selectProduct: (itemId: number, productId: number, qty?: number) =>

@@ -10,8 +10,10 @@ import (
 	"bytes"
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -95,6 +97,78 @@ func (c *Client) Model() string { return c.model }
 
 func (c *Client) Enabled() bool { return c != nil && c.apiKey != "" && c.model != "" }
 
+// sendAttempts is how many times one call is tried; sendBackoff is the wait
+// before the second, doubled before the third.
+const (
+	sendAttempts = 4
+	sendBackoff  = time.Second
+)
+
+// send posts the body and reads the reply, trying again on the failures a
+// second attempt can fix: a lookup that failed, a connection that never
+// opened or was reset, a 429, a 5xx. Not on a timeout — a buyer is watching
+// a spinner, and a call that took the whole deadline once will take it
+// again — and not on any other 4xx, which is our request being wrong.
+//
+// It exists because of one log line: «lookup api.openai.com on
+// 127.0.0.11:53: server misbehaving». Docker's resolver blinked, the planner
+// fell over on the first try, and the buyer got a basket built out of words.
+func (c *Client) send(ctx context.Context, endpoint string, body []byte, maxBytes int64, what string) (int, []byte, error) {
+	var lastErr error
+	for attempt := 0; attempt < sendAttempts; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return 0, nil, ctx.Err()
+			case <-time.After(sendBackoff << (attempt - 1)):
+			}
+		}
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+		if err != nil {
+			return 0, nil, fmt.Errorf("build request: %w", err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+
+		resp, err := c.http.Do(req)
+		if err != nil {
+			lastErr = fmt.Errorf("%s: %w", what, err)
+			var netErr net.Error
+			if ctx.Err() != nil || (errors.As(err, &netErr) && netErr.Timeout()) {
+				return 0, nil, lastErr
+			}
+			continue
+		}
+
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes))
+		_ = resp.Body.Close()
+		if err != nil {
+			lastErr = fmt.Errorf("read response: %w", err)
+			continue
+		}
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			lastErr = fmt.Errorf("%s: status %d", what, resp.StatusCode)
+			if attempt < sendAttempts-1 {
+				continue
+			}
+		}
+		// OpenRouter reports an overloaded upstream as HTTP 200 with an error
+		// body; that is a retry, not an answer.
+		if resp.StatusCode == http.StatusOK {
+			if code, msg := upstreamError(raw); code == http.StatusTooManyRequests || code >= 500 {
+				lastErr = fmt.Errorf("%s: upstream %d: %s", what, code, msg)
+				if attempt < sendAttempts-1 {
+					continue
+				}
+				return code, raw, nil
+			}
+		}
+		return resp.StatusCode, raw, nil
+	}
+	return 0, nil, lastErr
+}
+
 // Complete sends the conversation and decodes the reply into out, which the
 // model is forced to fill by the supplied JSON schema.
 func (c *Client) Complete(
@@ -120,42 +194,38 @@ func (c *Client) Complete(
 	for _, m := range messages {
 		payload.Messages = append(payload.Messages, buildMessage(m))
 	}
+	if strings.Contains(c.endpoint, "openrouter.ai") {
+		payload.Reasoning = &reasoningOpts{Enabled: false}
+	}
+	if strings.Contains(c.endpoint, "api.nvidia.com") {
+		payload.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
+	}
 
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("encode request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	status, raw, err := c.send(ctx, c.endpoint, body, maxResponseBytes, "call model")
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("call model: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return fmt.Errorf("read response: %w", err)
+		return err
 	}
 
 	var parsed chatResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return fmt.Errorf("decode response (status %d): %w", resp.StatusCode, err)
+		return fmt.Errorf("decode response (status %d): %w", status, err)
 	}
 
-	if resp.StatusCode != http.StatusOK {
+	if status != http.StatusOK {
 		if parsed.Error != nil {
-			return fmt.Errorf("model returned %d: %s", resp.StatusCode, parsed.Error.Message)
+			return fmt.Errorf("model returned %d: %s", status, parsed.Error.Message)
 		}
-		return fmt.Errorf("model returned %d", resp.StatusCode)
+		return fmt.Errorf("model returned %d", status)
 	}
 
+	if parsed.Error != nil && parsed.Error.Message != "" {
+		return fmt.Errorf("model returned %s", parsed.Error.Message)
+	}
 	if len(parsed.Choices) == 0 {
 		return fmt.Errorf("model returned no choices")
 	}
@@ -172,6 +242,29 @@ func (c *Client) Complete(
 // EmbeddingDimensions is the width of the vectors this client asks for, and
 // the width the products table is declared with. Changing it means rebuilding
 // every stored vector, so it is a constant rather than a setting.
+// upstreamError reads a provider error carried in a 200 body (OpenRouter's
+// habit): its code and message, or 0 when the body is an ordinary answer.
+func upstreamError(raw []byte) (int, string) {
+	var probe struct {
+		Error *struct {
+			Code    any    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &probe); err != nil || probe.Error == nil {
+		return 0, ""
+	}
+	switch v := probe.Error.Code.(type) {
+	case float64:
+		return int(v), probe.Error.Message
+	case string:
+		var n int
+		fmt.Sscanf(v, "%d", &n)
+		return n, probe.Error.Message
+	}
+	return 500, probe.Error.Message
+}
+
 const EmbeddingDimensions = 1536
 
 // defaultEmbeddingModel is small on purpose. What is embedded here is a short
@@ -212,37 +305,22 @@ func (c *Client) Embed(ctx context.Context, inputs []string) ([][]float32, error
 		return nil, fmt.Errorf("encode embedding request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(
-		ctx, http.MethodPost, c.embeddingEndpoint(), bytes.NewReader(body),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("build embedding request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("call embeddings: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
 	// Embeddings are far larger than a chat reply: 96 vectors of 1536 floats
 	// do not fit in the chat limit.
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxEmbeddingBytes))
+	status, raw, err := c.send(ctx, c.embeddingEndpoint(), body, maxEmbeddingBytes, "call embeddings")
 	if err != nil {
-		return nil, fmt.Errorf("read embedding response: %w", err)
+		return nil, err
 	}
 
 	var parsed embeddingResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return nil, fmt.Errorf("decode embedding response (status %d): %w", resp.StatusCode, err)
+		return nil, fmt.Errorf("decode embedding response (status %d): %w", status, err)
 	}
-	if resp.StatusCode != http.StatusOK {
+	if status != http.StatusOK {
 		if parsed.Error != nil {
-			return nil, fmt.Errorf("embeddings returned %d: %s", resp.StatusCode, parsed.Error.Message)
+			return nil, fmt.Errorf("embeddings returned %d: %s", status, parsed.Error.Message)
 		}
-		return nil, fmt.Errorf("embeddings returned %d", resp.StatusCode)
+		return nil, fmt.Errorf("embeddings returned %d", status)
 	}
 	if len(parsed.Data) != len(inputs) {
 		return nil, fmt.Errorf("asked for %d embeddings, got %d", len(inputs), len(parsed.Data))
@@ -305,6 +383,20 @@ type chatRequest struct {
 	Temperature    float64        `json:"temperature"`
 	Messages       []chatMessage  `json:"messages"`
 	ResponseFormat responseFormat `json:"response_format"`
+
+	// Reasoning is OpenRouter's switch for thinking models. Off: a Nemotron
+	// asked for a JSON list otherwise spends its answer narrating the task
+	// and never reaches the JSON. Sent only to OpenRouter — OpenAI's own API
+	// rejects fields it does not know.
+	Reasoning *reasoningOpts `json:"reasoning,omitempty"`
+
+	// ChatTemplateKwargs is NVIDIA NIM's switch for the same thing: Nemotron
+	// 3 with thinking off answers in under a second and stays on the JSON.
+	ChatTemplateKwargs map[string]any `json:"chat_template_kwargs,omitempty"`
+}
+
+type reasoningOpts struct {
+	Enabled bool `json:"enabled"`
 }
 
 type chatMessage struct {

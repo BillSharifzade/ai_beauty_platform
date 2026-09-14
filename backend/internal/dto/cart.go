@@ -66,6 +66,11 @@ type PlanItem struct {
 	// sentence above it quotes instead of leaving it to be found in prose.
 	Price float64 `json:"price,omitzero"`
 
+	// Reason is the chooser's line about why this product: «матирует,
+	// салициловая кислота под поры». Empty for positions the chooser did
+	// not read, which is every position that is not a care step.
+	Reason string `json:"reason,omitempty"`
+
 	// For is the person this line is for, on a list that serves several —
 	// «девушке», «маме». Empty on every ordinary list, which is almost all of
 	// them.
@@ -222,6 +227,13 @@ type Cart struct {
 // many Hayat Refresh points to spend. Zero, or an absent body, spends none.
 type ConfirmCartRequest struct {
 	RedeemPoints int `json:"redeem_points"`
+
+	// A gift: wrapped, with a card in the buyer's words; and where and when
+	// to collect it. All optional; a basket without them is a basket.
+	GiftWrap     bool   `json:"gift_wrap"`
+	GiftCard     string `json:"gift_card"`
+	PickupSource string `json:"pickup_source"`
+	PickupSlot   string `json:"pickup_slot"`
 }
 
 type CartGoal struct {
@@ -342,6 +354,11 @@ type CartItem struct {
 	Options []CartOption    `json:"options"`
 	Total   decimal.Decimal `json:"total"`
 	Issue   string          `json:"issue,omitempty"`
+
+	// Note says why the position is in the shop it is in when that is not the
+	// shop the list was built for: «в магазине «Садбарг» нет в наличии — взял в
+	// «Ватан»». A position moved without a word would read as a mistake.
+	Note string `json:"note,omitempty"`
 }
 
 type CartOption struct {

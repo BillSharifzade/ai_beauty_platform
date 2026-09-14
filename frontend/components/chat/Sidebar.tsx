@@ -12,6 +12,7 @@ import {
   StoreIcon,
   TrashIcon,
 } from "@/components/icons";
+import GlassSurface from "@/components/ui/GlassSurface";
 
 /**
  * The rail.
@@ -45,7 +46,7 @@ export function Sidebar({
   const groups = groupByDay(sessions);
 
   return (
-    <aside className={open ? "sidebar open" : "sidebar"}>
+    <GlassSurface as="aside" className={open ? "sidebar open" : "sidebar"} height="100%" borderRadius={0} backgroundOpacity={0.82} saturation={1.7} displace={10}>
       <div className="sidebar-head">
         <Brand size={28} />
 
@@ -129,7 +130,7 @@ export function Sidebar({
               {user.name ? user.phone : "покупатель"}
             </span>
           </span>
-          <ThemeToggle compact />
+          <ThemeToggle size="sm" />
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-icon"
@@ -141,7 +142,7 @@ export function Sidebar({
           </button>
         </div>
       </div>
-    </aside>
+    </GlassSurface>
   );
 }
 

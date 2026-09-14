@@ -1,0 +1,75 @@
+# Overrides for the small production box (1 vCPU, 1 GB RAM + 3 GB swap).
+#
+#     docker compose -f docker-compose.yaml -f docker-compose.server.yaml up -d
+#
+# Images are built on a developer machine and loaded here (`docker load`), so
+# every service names its image explicitly and nothing is built on the server.
+# Memory limits keep one runaway process from taking the neighbours (nginx,
+# php-fpm, the node bot) down with it; Postgres is tuned for a quarter of the
+# box rather than the defaults written for a workstation.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=40
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - random_page_cost=1.1
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  api:
+    image: backend-api:latest
+    pull_policy: never
+    environment:
+      BAI_APP__ENV: prod
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  # The worker: nightly digest, forecasts, lifecycle predictions, price
+  # alerts, push reminders. Same image as the api, second binary.
+  worker:
+    image: backend-api:latest
+    pull_policy: never
+    container_name: beauty-ai-worker
+    command: ["/app/worker"]
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    env_file:
+      - .env
+    environment:
+      BAI_DATABASE__HOST: postgres
+      BAI_DATABASE__PORT: 5432
+      BAI_APP__ENV: prod
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      BAI_OPENAI__ENDPOINT: ${BAI_OPENAI__ENDPOINT_DOCKER:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:hello@hbshop.tj}
+    networks:
+      - beauty-ai
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M

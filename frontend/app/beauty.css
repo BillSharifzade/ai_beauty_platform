@@ -51,9 +51,7 @@ td {
 .topbar-title,
 .admin-title,
 .panel > h2,
-.cart-title,
-.auth h1,
-.auth-title {
+.cart-title {
   font-family: var(--font-display), var(--font-sans), sans-serif;
   font-weight: var(--weight-semibold);
   letter-spacing: -0.015em;
@@ -70,9 +68,15 @@ td {
   letter-spacing: -0.02em;
 }
 
-.auth h1,
+/* The sign-in headline is the one place the display face is set light: at
+ * this size the thin cut reads as the shop's own signage, where the semibold
+ * that titles every panel would read as a heading on a form. */
 .auth-title {
-  font-size: var(--text-2xl);
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: var(--weight-light);
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
 }
 
 .brand-name {

@@ -36,6 +36,7 @@ export function PlanCard({
             <span className="plan-name">
               {item.picked || item.query}
               {item.picked && <span className="plan-query">{item.query}</span>}
+              {item.reason && <span className="plan-reason">{item.reason}</span>}
             </span>
             <span className="plan-amount">
               {item.price ? <span className="plan-price tabular">{formatPrice(item.price)}</span> : null}

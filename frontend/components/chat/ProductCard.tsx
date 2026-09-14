@@ -1,7 +1,10 @@
 "use client";
 
-import type { CartOption } from "@/lib/types";
+import { useState, type MouseEvent } from "react";
+import type { CartOption, ProductGuide } from "@/lib/types";
 import { Badge, Money } from "@/components/ui";
+import { api } from "@/lib/api";
+import { ProductGuideView } from "@/components/ProductGuideView";
 
 /**
  * One offered product, as a card.
@@ -120,6 +123,9 @@ export function ProductCard({
         {option.discount_reason && (
           <span className="pcard-why">{option.discount_reason}</span>
         )}
+
+        <HowToUse productId={option.product_id} />
+        <AlertButton productId={option.product_id} />
       </div>
 
       {option.chosen && (
@@ -151,6 +157,7 @@ function Shot({ option }: { option: CartOption }) {
           src={option.image_url}
           alt={option.image_alt ?? option.name}
           loading="lazy"
+          decoding="async"
         />
       </div>
     );
@@ -214,4 +221,67 @@ function shortName(option: CartOption): string {
 function trim(raw: string): string {
   const value = Number(raw);
   return Number.isFinite(value) ? String(value) : raw;
+}
+
+
+/**
+ * «Как пользоваться» on the card, fetched when opened: most products have
+ * no guide yet, and a card must not pay for one it will not show.
+ */
+function HowToUse({ productId }: { productId: number }) {
+  const [state, setState] = useState<"idle" | "loading" | "none" | "open">("idle");
+  const [guide, setGuide] = useState<ProductGuide | null>(null);
+
+  if (state === "none") return null;
+  const open = (e: MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (state === "open") {
+      setState("idle");
+      return;
+    }
+    if (guide) {
+      setState("open");
+      return;
+    }
+    setState("loading");
+    api
+      .productGuide(productId)
+      .then((g) => {
+        setGuide(g);
+        setState("open");
+      })
+      .catch(() => setState("none"));
+  };
+  return (
+    <span className="pcard-howto" onClick={(e) => e.stopPropagation()}>
+      <button type="button" className="pcard-howto-btn" onClick={open}>
+        {state === "loading" ? "…" : state === "open" ? "Скрыть" : "Как пользоваться"}
+      </button>
+      {state === "open" && guide && <ProductGuideView guide={guide} compact />}
+    </span>
+  );
+}
+
+
+/** «Сообщить, когда подешевеет» — one alert per product per person. */
+function AlertButton({ productId }: { productId: number }) {
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="pcard-alert"
+      aria-pressed={on}
+      disabled={busy}
+      onClick={(e) => {
+        e.stopPropagation();
+        setBusy(true);
+        const req = on ? api.deletePriceAlert(productId) : api.setPriceAlert(productId);
+        void req.then(() => setOn(!on)).catch(() => {}).finally(() => setBusy(false));
+      }}
+    >
+      {on ? "Сообщу, когда подешевеет ✓" : "Сообщить, когда подешевеет"}
+    </button>
+  );
 }

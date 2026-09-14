@@ -21,13 +21,15 @@ import { Button } from "@/components/ui";
 import { ChatIcon, LogoutIcon } from "@/components/icons";
 import { plural } from "@/lib/format";
 import { EntryForm } from "./EntryForm";
-import { MonthStrip, isoDate } from "./MonthStrip";
+import { DiaryCalendar, isoDate } from "./DiaryCalendar";
 import { Trends } from "./Trends";
 import { MyProducts } from "./MyProducts";
+import { LifecycleBanner } from "@/components/LifecycleBanner";
+import { ClientMemory } from "@/components/ClientMemory";
+import { ProgressPanel } from "./ProgressPanel";
 import { ProfileForm } from "./ProfileForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Today } from "./Today";
-import { StreakCalendar } from "./StreakCalendar";
 import { CompatChecker } from "./CompatChecker";
 import { Reminders } from "./Reminders";
 import { DayRhythm } from "./DayRhythm";
@@ -37,6 +39,12 @@ import { Hero } from "./Hero";
 import { QuickCheck } from "./QuickCheck";
 import { StreakMini } from "./StreakMini";
 import { TabBar, isTrackerTab, type TrackerTab } from "./TabBar";
+import GlassSurface from "@/components/ui/GlassSurface";
+import { PhotosPanel } from "./Photos";
+import { FamilyPanel } from "./Family";
+import { ChallengesPanel, CorrelationsPanel, CostPanel, GlossaryPanel, TimelinePanel } from "./Insights";
+import { ExportButton } from "@/components/ExportButton";
+import { reportVitals } from "@/lib/vitals";
 
 /**
  * The beauty tracker: four screens under one bar.
@@ -67,13 +75,14 @@ export function Diary({ user }: { user: User }) {
   const [routineBusy, setRoutineBusy] = useState(false);
   const [routineError, setRoutineError] = useState("");
   const [checks, setChecks] = useState<Check[]>([]);
-  const [checkBusy, setCheckBusy] = useState(false);
 
   // The screen lives in the address, so a shortcut on the home screen and a
   // link in a message both land on the right one.
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("tab");
     if (isTrackerTab(wanted)) setScreen(wanted);
+    void api.event("app_open", { screen: "tracker", tab: isTrackerTab(wanted) ? wanted : "today" });
+    reportVitals("tracker");
   }, []);
   const openScreen = (next: TrackerTab) => {
     setScreen(next);
@@ -84,7 +93,7 @@ export function Diary({ user }: { user: User }) {
   };
 
   const reloadDiary = useCallback(async () => {
-    const [list, series] = await Promise.all([api.skinEntries(35), api.skinTrends(14)]);
+    const [list, series] = await Promise.all([api.skinEntries(42), api.skinTrends(14)]);
     setEntries(list);
     setTrends(series);
   }, []);
@@ -99,7 +108,11 @@ export function Diary({ user }: { user: User }) {
       setTrends([]);
     });
     api.skinProfile().then(setProfile).catch(() => setProfile({ user_id: user.id, concerns: [], avoid_inci: [] }));
-    api.skinContext().then(setContext).catch(() => setContext({ weather: null, tips: [], now: new Date().toISOString() }));
+    const loc = storedLocation();
+    api
+      .skinContext(loc?.lat, loc?.lon)
+      .then(setContext)
+      .catch(() => setContext({ weather: null, tips: [], now: new Date().toISOString() }));
     api.checks(today).then(setChecks).catch(() => setChecks([]));
     api.reminders().then(setReminders).catch(() => setReminders(null));
     reloadStreak();
@@ -148,14 +161,11 @@ export function Diary({ user }: { user: User }) {
     const next: Check = { day: today, time_of_day: tab, step_no: stepNo, done };
     // Optimistic: the tick appears at once, and comes back if the save fails.
     setChecks((list) => [...list.filter((c) => !(c.time_of_day === tab && c.step_no === stepNo)), next]);
-    setCheckBusy(true);
     try {
       await api.setCheck(next);
       reloadStreak();
     } catch {
       setChecks((list) => list.filter((c) => !(c.time_of_day === tab && c.step_no === stepNo)));
-    } finally {
-      setCheckBusy(false);
     }
   };
 
@@ -194,7 +204,7 @@ export function Diary({ user }: { user: User }) {
 
   return (
     <div className="diary-shell">
-      <header className="tr-top">
+      <GlassSurface as="header" className="tr-top" borderRadius={0} backgroundOpacity={0.7} saturation={1.7} displace={10}>
         <div className="tr-top-inner">
           <Brand size={26} sub="бьюти-трекер" />
           <TabBar active={screen} onChange={openScreen} variant="top" />
@@ -203,13 +213,23 @@ export function Diary({ user }: { user: User }) {
             <span>В чат</span>
           </Link>
         </div>
-      </header>
+      </GlassSurface>
 
       <main className="tr-body">
         <div key={screen} className="tr-screen page-in">
           {screen === "today" && (
             <>
-              <Hero name={user.name || ""} context={context} />
+              <LifecycleBanner compact />
+              <Hero
+                name={user.name || ""}
+                context={context}
+                onLocate={(loc) =>
+                  api
+                    .skinContext(loc.lat, loc.lon)
+                    .then(setContext)
+                    .catch(() => {})
+                }
+              />
               {profile && !profile.skin_type && profile.concerns.length === 0 && (
                 <div className="card tr-onboard">
                   <div className="tr-onboard-text">
@@ -248,10 +268,12 @@ export function Diary({ user }: { user: User }) {
                     loading={routineLoading}
                     error={routineError}
                     checks={checks.filter((c) => c.time_of_day === tab)}
-                    busy={routineBusy || checkBusy}
+                    busy={routineBusy}
                     onCheck={(stepNo, done) => void check(stepNo, done)}
                     onRebuild={() => void rebuild()}
+                    onSaved={(r) => setRoutines((m) => ({ ...m, [tab]: r }))}
                     stepNotes={context?.rhythm?.step_notes}
+                    season={context?.season}
                   />
                 </div>
                 <aside className="tr-aside">
@@ -264,29 +286,100 @@ export function Diary({ user }: { user: User }) {
 
           {screen === "diary" && (
             <>
-              <Section title="Как кожа сегодня" side={entries ? `${entries.length} ${plural(entries.length, "запись", "записи", "записей")} за месяц` : ""}>
-                <MonthStrip entries={entries ?? []} selected={selected} onSelect={setSelected} />
-                <EntryForm key={formKey} date={selected} initial={current} onSaved={async () => { await reloadDiary(); }} />
+              <div className="card diary-hero">
+                <div>
+                  <h1>Дневник кожи</h1>
+                  <p className="diary-hero-sub">
+                    Как кожа себя чувствует день за днём — без диагнозов. Отмечайте день, и через две недели будет с чем сравнить.
+                  </p>
+                </div>
+                <div className="diary-hero-stats">
+                  <span className="diary-stat diary-stat--accent">
+                    <strong>{streak?.current ?? 0}</strong>
+                    <span>{plural(streak?.current ?? 0, "день", "дня", "дней")} подряд · лучшая {streak?.best ?? 0}</span>
+                  </span>
+                  <span className="diary-stat">
+                    <strong>{entries?.length ?? 0}</strong>
+                    <span>{plural(entries?.length ?? 0, "запись", "записи", "записей")} за шесть недель</span>
+                  </span>
+                </div>
+                <div className="diary-hero-actions">
+                  <ExportButton
+                    name="дневник-кожи"
+                    disabled={!entries || entries.length === 0}
+                    sheets={() => [
+                      {
+                        name: "Дневник",
+                        columns: [
+                          { key: "date", title: "Дата", format: "date" },
+                          { key: "hydration", title: "Увлажнённость", format: "int" },
+                          { key: "oiliness", title: "Жирность", format: "int" },
+                          { key: "irritation", title: "Раздражение", format: "int" },
+                          { key: "breakouts", title: "Высыпания", format: "int" },
+                          { key: "overall", title: "В целом", format: "int" },
+                          { key: "flags", title: "Что было", format: "text" },
+                          { key: "note", title: "Заметка", format: "text" },
+                        ],
+                        rows: (entries ?? []).map((e) => ({ ...e, flags: Object.keys(e.context ?? {}).join(", ") })),
+                      },
+                    ]}
+                  />
+                  <Button size="sm" variant="ghost" onClick={() => window.print()}>PDF / печать</Button>
+                  <ShareCard streak={streak} trends={trends} />
+                </div>
+              </div>
+              <div className="diary-grid">
+                <DiaryCalendar streak={streak} entries={entries ?? []} selected={selected} onSelect={setSelected} />
+                <EntryForm key={formKey} date={selected} initial={current} onSaved={async () => { await reloadDiary(); reloadStreak(); }} />
+              </div>
+              <Section title="Фото" side="только для вас: чек-ин и «до/после»">
+                <PhotosPanel date={selected} />
+              </Section>
+              <Section title="Записи" side={entries ? `${entries.length} за шесть недель` : ""}>
+                <div className="card ins">
+                  {entries && entries.length > 0 ? (
+                    <ul className="entries">
+                      {entries.map((e) => (
+                        <li className="entry-row" key={e.date}>
+                          <strong>{new Date(`${e.date}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "short" })}</strong>
+                          <span className="entry-axes">
+                            {e.hydration != null && <span>увл. <b>{e.hydration}</b></span>}
+                            {e.oiliness != null && <span>жирн. <b>{e.oiliness}</b></span>}
+                            {e.irritation != null && <span>разд. <b>{e.irritation}</b></span>}
+                            {e.breakouts != null && <span>высып. <b>{e.breakouts}</b></span>}
+                            {e.overall != null && <span>в целом <b>{e.overall}</b></span>}
+                            {e.note && <span>· {e.note}</span>}
+                          </span>
+                          <span className="row">
+                            <Button size="sm" variant="ghost" onClick={() => setSelected(e.date)}>Исправить</Button>
+                            <Button size="sm" variant="ghost" onClick={() => void api.deleteSkinEntry(e.date).then(async () => { await reloadDiary(); reloadStreak(); })}>Удалить</Button>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="faint text-sm">Записей пока нет.</p>
+                  )}
+                </div>
               </Section>
               <Section title="Две недели против двух предыдущих" side="средние по записям">
                 <Trends trends={trends} />
               </Section>
-              <Section
-                title="Дни ухода"
-                side={
-                  <span className="row">
-                    <span className="muted text-sm">шесть недель</span>
-                    <ShareCard streak={streak} trends={trends} />
-                  </span>
-                }
-              >
-                <StreakCalendar streak={streak} />
+              <Section title="Что с чем связано" side="ваши отметки против следующего дня">
+                <CorrelationsPanel />
+              </Section>
+              <Section title="Что изменилось" side="по вашим записям, до и после смены плана">
+                <ProgressPanel />
+              </Section>
+              <Section title="Челленджи" side="серия и записи — за баллы Refresh">
+                <ChallengesPanel />
               </Section>
             </>
           )}
 
           {screen === "products" && (
             <>
+              <LifecycleBanner />
               <Section title="Мои средства" side="что в плане и что заканчивается по чекам">
                 <MyProducts />
               </Section>
@@ -303,38 +396,75 @@ export function Diary({ user }: { user: User }) {
               <Section title="Hayat Refresh · пустые баночки" side="тара на переработку, бонусы на счёт">
                 <Refresh />
               </Section>
+              <Section title="Сроки всех средств" side="когда закончится и до какого срока хранится">
+                <TimelinePanel />
+              </Section>
+              <Section title="Сколько стоит уход в месяц" side="и где на полке то же дешевле">
+                <CostPanel />
+              </Section>
+              <Section title="Что в составе и зачем это мне" side="активы вашего плана словами">
+                <GlossaryPanel />
+              </Section>
             </>
           )}
 
           {screen === "profile" && (
             <>
-              <div className="card tr-account">
-                <span className="tr-account-avatar" aria-hidden="true">
-                  {initials(user.name || user.phone)}
-                </span>
-                <span className="tr-account-text">
-                  <strong>{user.name || "Без имени"}</strong>
-                  <span className="muted text-sm tabular">{user.phone}</span>
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-                  <LogoutIcon /> Выйти
-                </Button>
-              </div>
-              <Section title="Оформление" side="светлая, тёмная или как в системе">
-                <div className="card tr-theme">
-                  <ThemeToggle />
+              {(() => {
+                const done = [profile?.skin_type, profile?.concerns.length, profile?.avoid_inci.length, profile?.budget].filter(Boolean).length;
+                return (
+                  <div className="card pf-hero">
+                    <span className="pf-hero-avatar" aria-hidden="true">
+                      {initials(user.name || user.phone)}
+                    </span>
+                    <div>
+                      <h1>{user.name || "Профиль"}</h1>
+                      <span className="pf-hero-sub tabular">{user.phone}</span>
+                    </div>
+                    <div className="pf-meter" aria-label={`Профиль заполнен на ${done} из 4`}>
+                      <div className="pf-meter-track">
+                        <div className="pf-meter-fill" style={{ width: `${(done / 4) * 100}%` }} />
+                      </div>
+                      <span>{done === 4 ? "профиль заполнен — план собирается под вас" : `заполнено ${done} из 4: тип кожи, задачи, что обойти, бюджет`}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+              <div className="tr-grid">
+                <div className="tr-main">
+                  <Section title="О вашей коже" side="то, из чего собирается план">
+                    {profile && <ProfileForm profile={profile} onSave={saveProfile} />}
+                  </Section>
+                  <Section title="Что мы о вас знаем" side="карточка, которую читает ассистент">
+                    <ClientMemory />
+                  </Section>
+                  <Section title="Близкие" side="кому вы ещё покупаете">
+                    <FamilyPanel />
+                  </Section>
                 </div>
-              </Section>
-              <Section title="О вашей коже" side="то, из чего собирается план">
-                {profile && <ProfileForm profile={profile} onSave={saveProfile} />}
-              </Section>
-              <Section title="Напоминания" side="утро, вечер и SPF на солнце">
-                <Reminders initial={reminders} />
-              </Section>
-              <p className="tr-about muted text-sm">
-                Бьюти-трекер Hayat Beauty. Уход по шагам с отметками, дневник кожи без диагнозов, напоминания и
-                пустые баночки на переработку — из того, что есть на полке.
-              </p>
+                <aside className="tr-aside pf-side">
+                  <div className="card pf-theme">
+                    <span className="pf-theme-text">
+                      <strong>Оформление</strong>
+                      <span>как в системе · светлая · тёмная</span>
+                    </span>
+                    <ThemeToggle />
+                  </div>
+                  <Reminders initial={reminders} />
+                  <div className="card tr-account">
+                    <span className="tr-account-text">
+                      <strong>Аккаунт</strong>
+                      <span className="muted text-sm tabular">{user.phone}</span>
+                    </span>
+                    <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+                      <LogoutIcon /> Выйти
+                    </Button>
+                  </div>
+                  <p className="tr-about muted text-xs">
+                    Бьюти-трекер Hayat Beauty: уход по шагам, дневник кожи без диагнозов, напоминания и пустые баночки на переработку.
+                  </p>
+                </aside>
+              </div>
             </>
           )}
         </div>
@@ -367,4 +497,17 @@ function initials(s: string): string {
 /** Morning until three in the afternoon, then the evening plan. */
 function defaultTime(): RoutineTime {
   return new Date().getHours() < 15 ? "morning" : "evening";
+}
+
+
+/** The place the person allowed us to read the weather for, if any. */
+function storedLocation(): { lat: number; lon: number } | null {
+  try {
+    const raw = localStorage.getItem("hb-loc");
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { lat: number; lon: number };
+    return Number.isFinite(v.lat) && Number.isFinite(v.lon) ? v : null;
+  } catch {
+    return null;
+  }
 }

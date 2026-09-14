@@ -5,20 +5,22 @@ import (
 	"beauty-ai/internal/db/sqlc"
 	"beauty-ai/internal/dto"
 	"beauty-ai/internal/refresh"
+	"beauty-ai/internal/source"
 	"context"
 	json "encoding/json/v2"
+	"fmt"
 	"slices"
 
 	"github.com/shopspring/decimal"
 	"go.uber.org/zap"
 )
 
-// maxAlternativeLookups caps how much work one cart render may spend looking
-// for missing positions in other shops. A cart with twenty gaps should still
-// render promptly.
-const maxAlternativeLookups = 6
+// maxGapLookups caps how much work one cart render may spend filling gaps
+// from other shops. A cart with twenty gaps should still render promptly.
+const maxGapLookups = 12
 
-// alternativesPerItem is how many replacements are offered. More than a couple
+// alternativesPerItem is how many replacements are offered by hand when a gap
+// was found in another shop but could not be moved there. More than a couple
 // turns a nudge into a second catalogue.
 const alternativesPerItem = 2
 
@@ -27,6 +29,31 @@ func (s *Service) loadCart(
 	cartID int64,
 	status dto.CartStatus,
 	confirmedAt string,
+) (*dto.Cart, error) {
+	return s.loadCartPass(ctx, cartID, status, confirmedAt, status == dto.CartDraft)
+}
+
+// loadCartPass renders the basket once.
+//
+// On a draft the first pass also fills the gaps: a position whose product ran
+// out, or that the buyer's shop never had, is moved to another live shop of
+// the chain rather than listed as missing with a choice hanging under it. The
+// buyer asked for a list, not for a second decision — «нет в наличии, вот два
+// других, выберите» was the extra move this replaces. When something moved,
+// the basket is rendered again so what comes back is the list as it now
+// stands.
+//
+// A confirmed basket is frozen. It is a receipt: the products on it were
+// bought at the prices on it, and the shelf after the sale is not its
+// business. Reading live stock here was how the last jar in the shop, bought
+// a second ago, came back on its own receipt as «закончился» with a total of
+// zero and two alternatives to choose from.
+func (s *Service) loadCartPass(
+	ctx context.Context,
+	cartID int64,
+	status dto.CartStatus,
+	confirmedAt string,
+	fill bool,
 ) (*dto.Cart, error) {
 	goalRows, err := s.store.ListCartGoals(ctx, cartID)
 	if err != nil {
@@ -58,11 +85,13 @@ func (s *Service) loadCart(
 		ConfirmedAt: confirmedAt,
 	}
 
+	frozen := status == dto.CartConfirmed
+
 	built := make([]builtItem, 0, len(rows))
 	for _, row := range rows {
-		item, lost, buyable := s.buildItem(ctx, row, chosenByItem[row.ID])
+		item, lost, buyable := s.buildItem(ctx, row, chosenByItem[row.ID], frozen)
 		cart.Unavailable = append(cart.Unavailable, lost...)
-		built = append(built, builtItem{row: row, item: item, buyable: buyable})
+		built = append(built, builtItem{cartID: cartID, row: row, item: item, buyable: buyable})
 	}
 
 	byGoal := make(map[int64][]builtItem, len(goalRows))
@@ -72,11 +101,15 @@ func (s *Service) loadCart(
 		}
 	}
 
-	budget := maxAlternativeLookups
+	lookups := 0
+	if fill && !frozen {
+		lookups = maxGapLookups
+	}
+	moved := 0
 	shopTotals := map[dto.Source]*dto.CartShopTotal{}
 
 	for _, goalRow := range goalRows {
-		goal := s.buildGoal(ctx, goalRow, byGoal[goalRow.ID], &budget, shopTotals)
+		goal := s.buildGoal(ctx, goalRow, byGoal[goalRow.ID], &lookups, shopTotals, &moved)
 		if len(goal.Items) == 0 {
 			continue
 		}
@@ -84,6 +117,10 @@ func (s *Service) loadCart(
 		cart.Total = cart.Total.Add(goal.Total)
 		cart.ItemCount += goal.ItemCount
 		cart.Goals = append(cart.Goals, goal)
+	}
+
+	if moved > 0 {
+		return s.loadCartPass(ctx, cartID, status, confirmedAt, false)
 	}
 
 	// Ordered by source id so the receipt lists shops the same way every time.
@@ -109,6 +146,7 @@ func (s *Service) loadCart(
 }
 
 type builtItem struct {
+	cartID  int64
 	row     sqlc.ListCartItemsRow
 	item    dto.CartItem
 	buyable int
@@ -118,8 +156,9 @@ func (s *Service) buildGoal(
 	ctx context.Context,
 	goalRow sqlc.CartGoal,
 	items []builtItem,
-	budget *int,
+	lookups *int,
 	shopTotals map[dto.Source]*dto.CartShopTotal,
+	moved *int,
 ) dto.CartGoal {
 	goal := dto.CartGoal{
 		ID:      goalRow.ID,
@@ -145,6 +184,20 @@ func (s *Service) buildGoal(
 
 		reason, missing := missingReason(b)
 		if missing {
+			// A gap another shop can close is closed, not reported. What is
+			// left in Missing is what no shop of the chain has — or what the
+			// buyer switched off or unpicked themselves, which is theirs to
+			// keep.
+			alternatives := []dto.Alternative{}
+			if fillable(reason) && *lookups > 0 {
+				done, found := s.fillGap(ctx, b, reason, lookups)
+				if done {
+					*moved++
+					continue
+				}
+				alternatives = found
+			}
+
 			// Only required positions make a task impossible, but every gap is
 			// counted so the summary can never claim more than is true.
 			if b.item.Role == dto.RoleCore {
@@ -152,7 +205,7 @@ func (s *Service) buildGoal(
 					ItemID:       b.item.ID,
 					Query:        b.item.Query,
 					Reason:       reason,
-					Alternatives: s.alternativesFor(ctx, b, budget),
+					Alternatives: alternatives,
 				})
 			} else {
 				goal.OptionalMissing++
@@ -195,6 +248,13 @@ func missingReason(b builtItem) (dto.MissingReason, bool) {
 	}
 }
 
+// fillable is a gap the shelf made rather than the buyer: nothing found, or
+// the chosen product gone. A position switched off or unpicked by hand is a
+// decision, and filling it would be arguing with it.
+func fillable(reason dto.MissingReason) bool {
+	return reason == dto.MissingNotFound || reason == dto.MissingOutOfStock
+}
+
 func addShopTotal(totals map[dto.Source]*dto.CartShopTotal, item dto.CartItem) {
 	total, ok := totals[item.Source]
 	if !ok {
@@ -210,59 +270,280 @@ func addShopTotal(totals map[dto.Source]*dto.CartShopTotal, item dto.CartItem) {
 	total.Total = total.Total.Add(item.Total)
 }
 
-// alternativesFor looks for a missing position in the other live shops. This
-// is the point of connecting several catalogues: being told the cumin is
-// missing is far less useful than being told where it is.
-func (s *Service) alternativesFor(ctx context.Context, b builtItem, budget *int) []dto.Alternative {
-	out := make([]dto.Alternative, 0)
+// fillGap moves a position the buyer's shop cannot answer to one that can.
+//
+// The same product in another shop of the chain comes first: it was chosen for
+// a reason, and the same jar on another shelf is the closest thing to what the
+// buyer agreed to. Failing that, the position is searched afresh in every
+// other live shop, the way the assembly searched the first one, and the best
+// answer in stock is taken with a few of its neighbours as options — so the
+// card looks like every other card and not like a consolation.
+//
+// Reports whether the position moved. When something was found but the move
+// could not be written, the finds come back as alternatives so the buyer can
+// still take one by hand.
+func (s *Service) fillGap(
+	ctx context.Context,
+	b builtItem,
+	reason dto.MissingReason,
+	lookups *int,
+) (bool, []dto.Alternative) {
+	none := []dto.Alternative{}
+	if b.item.Excluded || b.row.GoalID == nil {
+		return false, none
+	}
 
-	// A position the buyer switched off is not a gap to fill for them.
-	if b.item.Excluded || *budget <= 0 {
-		return out
+	if reason == dto.MissingOutOfStock && *lookups > 0 {
+		if first := firstChosen(b.item.Options); first != nil && first.ID != "" {
+			*lookups--
+			if product, src, ok := s.sameProductElsewhere(ctx, first.ID, b.row.SourceID); ok {
+				rows := []sqlc.PriceCandidatesRow{candidateOf(product)}
+				if err := s.moveGap(ctx, b, src, rows, 0, reason); err != nil {
+					s.log.Warn("failed to move a position to another shop",
+						zap.Int64("item_id", b.row.ID), zap.String("source", src.Code), zap.Error(err))
+					return false, alternativesOf(rows, 0, src)
+				}
+				return true, none
+			}
+		}
 	}
 
 	for _, src := range s.sources.Live() {
-		if dto.Source(src.Code) == b.item.Source {
+		if b.row.SourceID != nil && src.ID == *b.row.SourceID {
 			continue
 		}
-		if *budget <= 0 {
+		if *lookups <= 0 {
 			break
 		}
-		*budget--
+		*lookups--
 
-		candidates, err := s.candidatesFor(ctx, src.ID, src.ExcludeRx, dto.SearchItem{
+		rows, pick, _, err := s.candidatesWithPick(ctx, src.ID, src.ExcludeRx, dto.SearchItem{
 			Query:     b.item.Query,
 			SkinType:  b.item.SkinType,
 			Fragrance: b.item.Fragrance,
 		}, priceCandidates)
 		if err != nil {
-			s.log.Warn("failed to look for an alternative",
-				zap.String("query", b.item.Query),
-				zap.String("source", src.Code),
-				zap.Error(err),
-			)
+			s.log.Warn("failed to look for a position in another shop",
+				zap.String("query", b.item.Query), zap.String("source", src.Code), zap.Error(err))
+			continue
+		}
+		rows, pick = inStockOnly(rows, pick)
+		if len(rows) == 0 {
 			continue
 		}
 
-		for _, c := range candidates {
-			if c.Stock <= 0 {
-				continue
-			}
-			out = append(out, dto.Alternative{
-				Source:     dto.Source(src.Code),
-				SourceName: src.Name,
-				ProductID:  c.ID,
-				Name:       c.Name,
-				Price:      c.Price,
-				Stock:      c.Stock,
-				Markdown:   markdownOf(c.DiscountPct, c.DiscountUntil, c.ListPrice),
-			})
-			if len(out) == alternativesPerItem {
-				return out
-			}
+		shown := showOptions(rows, pick)
+		chosen := pick
+		if chosen >= len(shown) {
+			chosen = len(shown) - 1
 		}
+
+		if err := s.moveGap(ctx, b, src, shown, chosen, reason); err != nil {
+			s.log.Warn("failed to move a position to another shop",
+				zap.Int64("item_id", b.row.ID), zap.String("source", src.Code), zap.Error(err))
+			return false, alternativesOf(shown, chosen, src)
+		}
+		return true, none
 	}
 
+	return false, none
+}
+
+// moveGap rewrites one position into another shop: a fresh position with the
+// found products as its options and the best of them chosen, at the place the
+// old one held, and the old one dropped. The count the buyer had set survives
+// the move, the way it does when they take a replacement by hand.
+func (s *Service) moveGap(
+	ctx context.Context,
+	b builtItem,
+	src source.Source,
+	rows []sqlc.PriceCandidatesRow,
+	chosenIdx int,
+	reason dto.MissingReason,
+) error {
+	chosen := rows[chosenIdx]
+
+	replacement, err := s.store.AddCartItem(ctx, sqlc.AddCartItemParams{
+		CartID:        b.cartID,
+		GoalID:        *b.row.GoalID,
+		SourceID:      src.ID,
+		Query:         b.row.Query,
+		RequestedQty:  b.row.RequestedQty,
+		RequestedUnit: b.row.RequestedUnit,
+		Role:          b.row.Role,
+		Options:       s.encodeOptionsFrom(rows, s.gapNote(b, src, reason)),
+		Position:      b.row.Position,
+		SkinType:      deref(b.row.SkinType),
+		Fragrance:     deref(b.row.Fragrance),
+	})
+	if err != nil {
+		return fmt.Errorf("add the replacement: %w", err)
+	}
+
+	qty := coverageFor(b.row.RequestedQty.InexactFloat64(), b.row.RequestedUnit, chosen.Name).Packs
+	if first := firstChosen(b.item.Options); first != nil && first.Qty > 0 {
+		qty = first.Qty
+	}
+
+	if err := s.store.SelectProduct(ctx, sqlc.SelectProductParams{
+		ItemID:    replacement,
+		ProductID: chosen.ID,
+		Price:     chosen.Price,
+		Qty:       qty,
+	}); err != nil {
+		return fmt.Errorf("select the replacement: %w", err)
+	}
+
+	if err := s.store.DeleteCartItem(ctx, b.row.ID); err != nil {
+		return fmt.Errorf("drop the replaced position: %w", err)
+	}
+
+	if err := s.store.TouchCart(ctx, b.cartID); err != nil {
+		s.log.Warn("failed to touch cart", zap.Int64("cart_id", b.cartID), zap.Error(err))
+	}
+
+	s.log.Info("position moved to another shop",
+		zap.Int64("item_id", b.row.ID),
+		zap.Int64("replacement", replacement),
+		zap.String("query", b.row.Query),
+		zap.String("source", src.Code),
+		zap.String("reason", string(reason)),
+	)
+	return nil
+}
+
+// gapNote is the sentence the moved position carries: where it was not, and
+// where it was taken from instead.
+func (s *Service) gapNote(b builtItem, to source.Source, reason dto.MissingReason) string {
+	what := "не нашлось"
+	if reason == dto.MissingOutOfStock {
+		what = "нет в наличии"
+	}
+	if b.row.SourceID != nil {
+		if from, ok := s.sources.ByID(*b.row.SourceID); ok && from.ID != to.ID {
+			return fmt.Sprintf("в магазине «%s» %s — взял в «%s»",
+				shortStoreName(from.Name), what, shortStoreName(to.Name))
+		}
+	}
+	return fmt.Sprintf("взял в магазине «%s»", shortStoreName(to.Name))
+}
+
+// sameProductElsewhere finds the product the buyer had on another shelf of the
+// chain, where there is some of it. The shop with the most of it wins the tie.
+func (s *Service) sameProductElsewhere(
+	ctx context.Context,
+	extID string,
+	except *int16,
+) (sqlc.GetProductRow, source.Source, bool) {
+	var none sqlc.GetProductRow
+	var exceptID int16 = -1
+	if except != nil {
+		exceptID = *except
+	}
+
+	rows, err := s.store.Pool().Query(ctx, `
+		SELECT p.id, p.source
+		  FROM products p
+		 WHERE p.ext_id = $1
+		   AND p.source <> $2
+		   AND p.deleted_at IS NULL
+		   AND p.stock > 0
+		 ORDER BY p.stock DESC, p.source
+		 LIMIT 8`, extID, exceptID)
+	if err != nil {
+		return none, source.Source{}, false
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id int64
+		var srcID int16
+		if err := rows.Scan(&id, &srcID); err != nil {
+			return none, source.Source{}, false
+		}
+		src, ok := s.sources.ByID(srcID)
+		if !ok || !src.IsLive() {
+			continue
+		}
+		product, err := s.store.GetProduct(ctx, id)
+		if err != nil || product.Stock <= 0 {
+			continue
+		}
+		return product, src, true
+	}
+	return none, source.Source{}, false
+}
+
+// candidateOf is one product as the row an option is encoded from — the same
+// shape the assembly writes, so a moved position's card says everything the
+// original's did.
+func candidateOf(product sqlc.GetProductRow) sqlc.PriceCandidatesRow {
+	return sqlc.PriceCandidatesRow{
+		ID:            product.ID,
+		ExtID:         product.ExtID,
+		Name:          product.Name,
+		Price:         product.Price,
+		ListPrice:     product.ListPrice,
+		DiscountPct:   product.DiscountPct,
+		DiscountUntil: product.DiscountUntil,
+		Stock:         product.Stock,
+		IsRx:          product.IsRx,
+		ImageUrl:      product.ImageUrl,
+		ImageAlt:      product.ImageAlt,
+		Brand:         product.Brand,
+		VolumeMl:      product.VolumeMl,
+		Actives:       product.Actives,
+		Spf:           product.Spf,
+		ByName:        true,
+	}
+}
+
+// inStockOnly drops what cannot be bought and keeps track of where the pick
+// went; a pick that was itself out of stock falls back to the best that is.
+func inStockOnly(rows []sqlc.PriceCandidatesRow, pick int) ([]sqlc.PriceCandidatesRow, int) {
+	out := make([]sqlc.PriceCandidatesRow, 0, len(rows))
+	newPick := -1
+	for i, r := range rows {
+		if r.Stock <= 0 {
+			continue
+		}
+		if i == pick {
+			newPick = len(out)
+		}
+		out = append(out, r)
+	}
+	if newPick < 0 {
+		newPick = 0
+	}
+	return out, newPick
+}
+
+// alternativesOf is what the buyer is offered by hand when a move failed: the
+// find that would have been chosen, then its neighbours, a couple at most.
+func alternativesOf(rows []sqlc.PriceCandidatesRow, chosenIdx int, src source.Source) []dto.Alternative {
+	out := make([]dto.Alternative, 0, alternativesPerItem)
+	add := func(c sqlc.PriceCandidatesRow) {
+		if len(out) == alternativesPerItem {
+			return
+		}
+		out = append(out, dto.Alternative{
+			Source:     dto.Source(src.Code),
+			SourceName: src.Name,
+			ProductID:  c.ID,
+			Name:       c.Name,
+			Price:      c.Price,
+			Stock:      c.Stock,
+			Markdown:   markdownOf(c.DiscountPct, c.DiscountUntil, c.ListPrice),
+		})
+	}
+	if chosenIdx >= 0 && chosenIdx < len(rows) {
+		add(rows[chosenIdx])
+	}
+	for i, r := range rows {
+		if i != chosenIdx {
+			add(r)
+		}
+	}
 	return out
 }
 
@@ -270,6 +551,7 @@ func (s *Service) buildItem(
 	ctx context.Context,
 	row sqlc.ListCartItemsRow,
 	selections []sqlc.ListCartSelectionsRow,
+	frozen bool,
 ) (dto.CartItem, []dto.CartUnavailable, int) {
 	item := dto.CartItem{
 		ID:            row.ID,
@@ -328,6 +610,9 @@ func (s *Service) buildItem(
 		if sel, ok := chosen[opt.ID]; ok {
 			applySelection(&option, sel)
 		}
+		if opt.From != "" {
+			item.Note = opt.From
+		}
 		item.Options = append(item.Options, option)
 	}
 
@@ -348,9 +633,28 @@ func (s *Service) buildItem(
 			extIDs = append(extIDs, option.ID)
 		}
 	}
-	if stores := s.storesFor(ctx, extIDs); len(stores) > 0 {
+	if !frozen {
+		if stores := s.storesFor(ctx, extIDs); len(stores) > 0 {
+			for i := range item.Options {
+				item.Options[i].Stores = stores[item.Options[i].ID]
+			}
+		}
+	}
+
+	// A receipt reads as it was paid. The sale itself took these units off
+	// the shelf, so the live stock under a confirmed basket is the stock
+	// *after* it — and the last unit in the shop must not come back on its
+	// own receipt as «закончился».
+	if frozen {
 		for i := range item.Options {
-			item.Options[i].Stores = stores[item.Options[i].ID]
+			o := &item.Options[i]
+			if !o.Chosen {
+				continue
+			}
+			o.Issue = ""
+			if o.Stock < o.Qty {
+				o.Stock = o.Qty
+			}
 		}
 	}
 

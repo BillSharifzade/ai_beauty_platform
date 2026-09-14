@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { Check, Routine, RoutineTime, StepNote } from "@/lib/types";
-import { Button, Checkbox, Money, Skeleton } from "@/components/ui";
+import type { Check, Routine, RoutineTime, StepNote, Season } from "@/lib/types";
+import { Button, Money, Skeleton, Tick } from "@/components/ui";
 import { Ring } from "@/components/charts";
 import { MoonIcon, SparklesIcon, SunIcon, SyncIcon } from "@/components/icons";
 import { Thumb } from "@/components/Thumb";
 import { StepGuide } from "./StepGuide";
+import { ProductGuideView } from "@/components/ProductGuideView";
+import { RoutineEditor } from "./RoutineEditor";
+import { HandsFree } from "./HandsFree";
 
 const DAY_LETTERS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
@@ -28,6 +31,8 @@ export function Today({
   busy,
   onCheck,
   onRebuild,
+  onSaved,
+  season,
   stepNotes,
 }: {
   tab: RoutineTime;
@@ -39,10 +44,13 @@ export function Today({
   busy: boolean;
   onCheck: (stepNo: number, done: boolean) => void;
   onRebuild: () => void;
+  onSaved?: (r: Routine) => void;
+  season?: Season;
   /** What the day says about a step — «после солнца актив лучше пропустить». */
   stepNotes?: StepNote[];
 }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const doneSet = new Set(checks.filter((c) => c.done).map((c) => c.step_no));
   const steps = routine?.steps ?? [];
@@ -73,16 +81,38 @@ export function Today({
             <span className="muted text-sm">
               {tab === "makeup" ? "базовый макияж по порядку" : tab === "morning" ? "утренний уход" : "вечерний уход"}
             </span>
+            {season && season.key !== "mid" && tab !== "makeup" && (
+              <span className={`season-line season-line--${season.key}`} title={season.why}>{season.title}</span>
+            )}
           </div>
         </div>
 
         {tab !== "makeup" && (
+          <>
+          {onSaved && (
+            <Button variant="ghost" size="sm" onClick={() => setEditing((e) => !e)} disabled={busy}>
+              {editing ? "Закрыть" : "Изменить"}
+            </Button>
+          )}
           <Button variant="secondary" size="sm" busy={busy} onClick={onRebuild}>
             <SyncIcon />
             Собрать заново
           </Button>
+          </>
         )}
       </div>
+
+      {editing && onSaved && (
+        <RoutineEditor
+          routine={routine}
+          time={tab}
+          onSaved={(r) => {
+            setEditing(false);
+            onSaved(r);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
 
       {error && (
         <p className="notice notice-danger" role="alert">
@@ -104,6 +134,8 @@ export function Today({
           ))}
         </div>
       ) : (
+        <>
+        {tab !== "makeup" && <HandsFree steps={steps} onDone={(no) => onCheck(no, true)} />}
         <ol className="today-steps">
           {steps.map((step, index) => {
             const empty = !step.product_id;
@@ -116,9 +148,9 @@ export function Today({
                 key={step.step_no}
                 className={["step-row", empty ? "step-row--empty" : "", isDone ? "step-row--done" : "", isOpen ? "step-row--open" : "", note?.skip ? "step-row--rest" : ""].filter(Boolean).join(" ")}
               >
-                <Checkbox
+                <Tick
                   checked={isDone}
-                  disabled={empty || busy}
+                  disabled={empty}
                   label={isDone ? `Снять отметку: ${step.kind}` : `Сделано: ${step.kind}`}
                   onChange={(next) => onCheck(step.step_no, next)}
                 />
@@ -168,12 +200,14 @@ export function Today({
                 {isOpen && step.guide && (
                   <div className="step-detail">
                     <StepGuide guide={step.guide} daysSupply={step.days_supply} isLast={isLast} />
+                    {step.product_guide && <ProductGuideView guide={step.product_guide} compact />}
                   </div>
                 )}
               </li>
             );
           })}
         </ol>
+        </>
       )}
 
       {routine && routine.notices && routine.notices.length > 0 && (

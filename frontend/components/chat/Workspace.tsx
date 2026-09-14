@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import type { ChatMessage, User } from "@/lib/types";
+import type { ChatMessage, Suggestion, User } from "@/lib/types";
 import { CartIcon, MenuIcon } from "@/components/icons";
 import { Mark } from "@/components/Brand";
 import { Button } from "@/components/ui";
@@ -12,7 +12,12 @@ import { VisionCard } from "./VisionCard";
 import { PlanCard } from "./PlanCard";
 import { ReceiptModal } from "./ReceiptModal";
 import { Sidebar } from "./Sidebar";
+import { LifecycleBanner } from "@/components/LifecycleBanner";
 import { useChat } from "./useChat";
+import GlassSurface from "@/components/ui/GlassSurface";
+import { VoteBar } from "./VoteBar";
+import { reportVitals } from "@/lib/vitals";
+import { Recommendations } from "@/components/Recommendations";
 
 // The examples do two jobs: they show what can be asked, and they teach the
 // shape of a good request. So they are specific — a budget, a skin type, an
@@ -35,6 +40,32 @@ const ORIGIN_NOTICE: Record<string, string> = {
     "Помощник сейчас недоступен, поэтому запрос разобран по словам — список может быть неполным.",
 };
 
+/**
+ * The chips: what the shop is asked most, and what this person is likely to
+ * want, read once per open. The fixed six are the floor until the answer
+ * arrives or when it does not.
+ */
+function useSuggestions(): Suggestion[] {
+  const [chips, setChips] = useState<Suggestion[]>(
+    SUGGESTIONS.map((text) => ({ text, kind: "default" as const })),
+  );
+  useEffect(() => {
+    let alive = true;
+    void api.event("app_open", { screen: "chat" });
+    reportVitals("chat");
+    api
+      .suggestions()
+      .then((items) => {
+        if (alive && items.length > 0) setChips(items);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return chips;
+}
+
 export function Workspace({
   user,
   productId,
@@ -45,6 +76,7 @@ export function Workspace({
   productId?: number | null;
   onSignedOut: () => void;
 }) {
+  const suggestions = useSuggestions();
   const chat = useChat(onSignedOut);
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -139,8 +171,8 @@ export function Workspace({
         onAlternative={chat.addAlternative}
         onDelete={chat.deleteItem}
         onClear={() => chat.clearCart()}
-        onConfirm={async (redeemPoints) => {
-          if (await chat.confirmCart(redeemPoints)) setReceiptOpen(true);
+        onConfirm={async (redeemPoints, options) => {
+          if (await chat.confirmCart(redeemPoints, options)) setReceiptOpen(true);
         }}
         onShowReceipt={() => setReceiptOpen(true)}
         onSpinoff={() => void chat.spinoff()}
@@ -166,6 +198,7 @@ export function Workspace({
         <Mark size={28} className="turn-mark" title="" />
         <div className="assistant-body">
           <p className="assistant-text">{message.content}</p>
+          {chat.sessionId ? <VoteBar sessionId={chat.sessionId} messageId={message.id} /> : null}
 
           {message.plan && (
             <PlanCard
@@ -224,7 +257,7 @@ export function Workspace({
       />
 
       <main className="main">
-        <header className="topbar">
+        <GlassSurface as="header" className="topbar" borderRadius={0} backgroundOpacity={0.7} saturation={1.7} displace={10}>
           <Button
             variant="ghost"
             className="btn-icon menu-button"
@@ -245,7 +278,7 @@ export function Workspace({
               <CartIcon /> Список
             </Button>
           )}
-        </header>
+        </GlassSurface>
 
         <div className="scroll" ref={chat.scrollRef}>
           {fresh ? (
@@ -258,26 +291,38 @@ export function Workspace({
                 <Mark size={48} className="brand-mark" title="" />
                 <h1>{greeting(user)}</h1>
                 <p>
-                  Расскажите, что нужно вашей коже — подберу из того, что сейчас
-                  есть на полке Hayat Beauty, и соберу корзину, когда вы
-                  согласитесь. Можно прислать фото флакона или наговорить голосом.
+                  Расскажите, что подобрать — уход, макияж, волосы, подарок — и
+                  я соберу из того, что сейчас есть на полке Hayat Beauty, а
+                  корзину — когда вы согласитесь. Можно прислать фото флакона
+                  или наговорить голосом.
                 </p>
               </div>
+
+              <LifecycleBanner compact />
 
               {composer}
 
               <div className="suggestions">
-                {SUGGESTIONS.map((text) => (
+                {suggestions.map((chip) => (
                   <button
-                    key={text}
+                    key={chip.text}
                     type="button"
-                    className="suggestion"
-                    onClick={() => void chat.send(text)}
+                    className={chip.kind === "personal" ? "suggestion suggestion-personal" : "suggestion"}
+                    onClick={() => void chat.send(chip.text)}
+                    title={
+                      chip.kind === "personal"
+                        ? "Подсказка по вашему профилю"
+                        : chip.kind === "popular"
+                          ? "Часто спрашивают"
+                          : undefined
+                    }
                   >
-                    {text}
+                    {chip.text}
                   </button>
                 ))}
               </div>
+
+              <Recommendations />
             </div>
           ) : (
             <div className="column">

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { CatalogueIcon, DiaryIcon, SettingsIcon, SunIcon } from "@/components/icons";
+import GlassSurface from "@/components/ui/GlassSurface";
 
 export type TrackerTab = "today" | "diary" | "products" | "profile";
 
@@ -32,20 +33,28 @@ export function TabBar({
   onChange: (tab: TrackerTab) => void;
   variant: "top" | "bottom";
 }) {
+  const items = TRACKER_TABS.map((t) => (
+    <button
+      key={t.key}
+      type="button"
+      className={active === t.key ? "active" : ""}
+      aria-current={active === t.key ? "page" : undefined}
+      onClick={() => onChange(t.key)}
+    >
+      {t.icon}
+      <span>{t.label}</span>
+    </button>
+  ));
+  if (variant === "bottom") {
+    return (
+      <GlassSurface as="nav" className="tr-tabbar" aria-label="Разделы трекера" borderRadius={0} backgroundOpacity={0.85} saturation={1.7} displace={10}>
+        {items}
+      </GlassSurface>
+    );
+  }
   return (
-    <nav className={variant === "bottom" ? "tr-tabbar" : "tr-tabs"} aria-label="Разделы трекера">
-      {TRACKER_TABS.map((t) => (
-        <button
-          key={t.key}
-          type="button"
-          className={active === t.key ? "active" : ""}
-          aria-current={active === t.key ? "page" : undefined}
-          onClick={() => onChange(t.key)}
-        >
-          {t.icon}
-          <span>{t.label}</span>
-        </button>
-      ))}
+    <nav className="tr-tabs" aria-label="Разделы трекера">
+      {items}
     </nav>
   );
 }

@@ -50,6 +50,7 @@ func (b *Beauty) SetCheck(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, apperr.Validation(err.Error(), nil))
 		return
 	}
+	b.event(r.Context(), userID, "routine_check", map[string]any{"check": c})
 	writeJSON(w, http.StatusOK, c)
 }
 
@@ -157,7 +158,16 @@ func (b *Beauty) Context(w http.ResponseWriter, r *http.Request) {
 
 	// The weather is a convenience; a day the feed is down is still a day
 	// with a season and an evening.
-	weather, _ := skin.CurrentWeather(r.Context())
+	// The reading is for the person's own place when the client sent one
+	// (with their consent, from the browser), the shop's city otherwise.
+	loc := skin.Location{}
+	if lat, err := strconv.ParseFloat(r.URL.Query().Get("lat"), 64); err == nil {
+		if lon, err := strconv.ParseFloat(r.URL.Query().Get("lon"), 64); err == nil &&
+			lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 && (lat != 0 || lon != 0) {
+			loc = skin.Location{Lat: lat, Lon: lon}
+		}
+	}
+	weather, _ := skin.WeatherAt(r.Context(), loc)
 	tips := skin.Tips(weather, now)
 
 	rhythm, err := b.skin.Rhythm(r.Context(), userID, now)
@@ -167,6 +177,24 @@ func (b *Beauty) Context(w http.ResponseWriter, r *http.Request) {
 	}
 	tips = append(tips, rhythm.Tips...)
 
+	season := skin.SeasonOf(weather, now)
+	if season.Key != "mid" {
+		tips = append(tips, skin.Tip{Kind: "season", Text: season.Title + " — " + season.Why})
+	}
+
+	// The cycle, only where the person turned it on.
+	var cycle *skin.Cycle
+	var optIn bool
+	var length int
+	var lastOn string
+	if err := b.pool.QueryRow(r.Context(), `SELECT cycle_opt_in, COALESCE(cycle_length, 0), COALESCE(cycle_last_on::text, '') FROM skin_profiles WHERE user_id = $1`, userID).
+		Scan(&optIn, &length, &lastOn); err == nil && optIn {
+		if c, ok := skin.CyclePhase(length, lastOn, now); ok {
+			cycle = c
+			tips = append(tips, skin.Tip{Kind: "cycle", Text: c.PhaseRU + ", день " + strconv.Itoa(c.Day) + ": " + c.Tip})
+		}
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"weather": weather,
 		"tips":    tips,
@@ -174,6 +202,8 @@ func (b *Beauty) Context(w http.ResponseWriter, r *http.Request) {
 		"today":   now.Format(time.DateOnly),
 		"rhythm":  rhythm,
 		"flags":   skin.DayFlags,
+		"season":  season,
+		"cycle":   cycle,
 	})
 }
 

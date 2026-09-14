@@ -1,0 +1,24 @@
+import { chromium } from "playwright";
+const BASE = "http://localhost:3020", OUT = process.env.OUT;
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome-stable" });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "ru-RU", colorScheme: "dark" });
+const page = await ctx.newPage();
+await page.goto(BASE + "/app", { waitUntil: "networkidle" });
+if (await page.locator('input[type="tel"]').count()) { await page.locator('input[type="tel"]').fill("992900000001"); await page.locator('input[type="password"]').fill("Testpass123"); await page.getByRole("button", { name: /войти/i }).click(); await page.waitForTimeout(3000); }
+const rect = (sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return sel + " missing"; const r = el.getBoundingClientRect(); return `${sel} top=${Math.round(r.top)} h=${Math.round(r.height)} shellTransform=${getComputedStyle(el.parentElement.closest(".diary-shell, .shell, .admin") ?? document.body).transform}`; }, sel);
+await page.goto(BASE + "/app/diary", { waitUntil: "networkidle" }); await page.waitForTimeout(900);
+await page.evaluate(() => window.scrollTo(0, 500)); await page.waitForTimeout(400);
+console.log(await rect(".tr-tabbar"));
+await page.screenshot({ path: `${OUT}/fix-phone-tracker.png` });
+await page.goto(BASE + "/admin/catalogue", { waitUntil: "networkidle" }); await page.waitForTimeout(900);
+await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(400);
+console.log(await rect(".admin-topbar"));
+await page.screenshot({ path: `${OUT}/fix-phone-admin.png`, clip: { x: 0, y: 0, width: 390, height: 260 } });
+await page.getByRole("button", { name: /меню|разделы|открыть/i }).first().click().catch(() => page.locator(".admin-topbar button").first().click()); await page.waitForTimeout(600);
+console.log(await rect(".admin-nav"));
+await page.screenshot({ path: `${OUT}/fix-phone-admin-drawer.png` });
+await page.goto(BASE + "/app", { waitUntil: "networkidle" }); await page.waitForTimeout(900);
+await page.locator(".topbar button").first().click(); await page.waitForTimeout(600);
+console.log(await rect(".sidebar"));
+await page.screenshot({ path: `${OUT}/fix-phone-chat-drawer.png` });
+await browser.close();

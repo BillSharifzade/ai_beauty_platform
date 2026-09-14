@@ -199,9 +199,19 @@ func Catalogue(rng *rand.Rand, d *Dump, shops []synth.Shop, opt Options) []synth
 				name += ", " + p.Shade
 			}
 		}
+		p.VolumeML = volumeOf(it)
+
+		// A size is what tells apart the rest of the repeated names: «NIVEA
+		// creme крем универсальный» is three goods at 30, 75 and 250 ml, and
+		// three identical lines at three prices read as a shop that cannot
+		// make up its mind. Appended only when the name repeats and does not
+		// already say the size, the way the shade is.
+		if !decorative && variants[strings.ToLower(name)] > 1 && p.VolumeML > 0 &&
+			!mentionsVolume(name, p.VolumeML) {
+			name += ", " + strconv.FormatFloat(p.VolumeML, 'f', -1, 64) + " мл"
+		}
 		p.Name = name
 
-		p.VolumeML = volumeOf(it)
 		p.UnitCount = unitCountOf(it)
 
 		if it.Finish != nil {
@@ -352,6 +362,19 @@ func isDecorative(c *Category) bool {
 }
 
 var sizeRe = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(мл|ml|л|l|г|гр|g|кг|kg)\b`)
+
+// mentionsVolume reports whether the name already prints this size, in any
+// of the ways the shop writes one: «250 мл», «250мл», «250ml».
+func mentionsVolume(name string, ml float64) bool {
+	n := strings.ToLower(name)
+	v := strconv.FormatFloat(ml, 'f', -1, 64)
+	for _, suffix := range []string{" мл", "мл", " ml", "ml", " г", "г", " g", "g"} {
+		if strings.Contains(n, v+suffix) {
+			return true
+		}
+	}
+	return false
+}
 
 // looksLikeSize is whether a variant name is a pack size rather than a shade.
 func looksLikeSize(s string) bool {

@@ -137,10 +137,10 @@ const useHeightEffect: typeof useEffect =
  * paint and a placeholder that changes on resize would resize it back.
  */
 function usePlaceholder(): string {
-  const [text, setText] = useState("Например: кожа сухая, стягивает после умывания");
+  const [text, setText] = useState("Например: уход для жирной кожи, вечерний макияж, шампунь от перхоти");
   useEffect(() => {
     if (window.matchMedia("(max-width: 40rem)").matches) {
-      setText("Что нужно вашей коже?");
+      setText("Что подобрать?");
     }
   }, []);
   return text;
@@ -317,7 +317,7 @@ export function Composer({
       <div className="composer">
         <div className="composer-box">
           <label className="visually-hidden" htmlFor="composer-input">
-            Что нужно вашей коже
+            Что подобрать: уход, макияж, волосы, подарок
           </label>
           <textarea
             id="composer-input"

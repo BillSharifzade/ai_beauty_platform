@@ -15,6 +15,7 @@ import (
 	"beauty-ai/internal/llm"
 	"beauty-ai/internal/markdown"
 	"beauty-ai/internal/planner"
+	"beauty-ai/internal/profile"
 	"beauty-ai/internal/refresh"
 	"beauty-ai/internal/retrieve"
 	"beauty-ai/internal/skin"
@@ -106,6 +107,10 @@ type consultFacts struct {
 	// with what it has of it. Present so «мне нужен vivene sabo» is answered
 	// with the brand's shelf rather than with «не вижу».
 	BrandOnShelf *consultBrand `json:"brand_on_shelf,omitempty"`
+
+	// What the shop knows about this buyer from their profile, receipts and
+	// earlier chats: facts, not their words in this conversation.
+	Client string `json:"client_card,omitempty"`
 
 	// Photo is the picture the buyer sent earlier in this conversation, as it
 	// was read, so «а этот товар у вас есть?» refers to something.
@@ -395,6 +400,22 @@ type consultProduct struct {
 	// the thing is for.
 	Description string `json:"description,omitempty"`
 
+	// About is the product card as the assistant reads it — kind, skin,
+	// concerns, actives, a sentence — where one has been written. The
+	// description already read into the vocabulary the buyer's question is
+	// in, which is what makes «какой из них для жирной кожи» answerable off
+	// the sheet rather than guessed from a name.
+	About string `json:"about,omitempty"`
+
+	// HowTo is the shop's own guide for the product, when written.
+	HowTo string `json:"how_to_use,omitempty"`
+
+	// Reviews is what buyers who bought it say, as one line: the average,
+	// the count, and the model's summary of the latest reviews. A digest
+	// rather than the reviews, so the sheet's size does not depend on how
+	// talked-about a product is.
+	Reviews string `json:"buyer_reviews,omitempty"`
+
 	// Stock as two flags rather than as a count, and the difference is a
 	// security property rather than a style choice.
 	//
@@ -453,6 +474,8 @@ type consultProduct struct {
 const consultPrompt = `Ты консультант магазина косметики. Тебе задали вопрос, и на него надо ответить — не собирать корзину.
 
 Тебе дают ФАКТЫ этого магазина: действующие вещества с назначением, пары, которые не стоит наносить вместе, и подходящие товары с ценой и признаком наличия — in_stock (есть или нет) и low_stock (осталось мало). Чисел остатка в фактах нет вовсе. Что у нас есть и сколько это стоит — только отсюда. Тут не выдумывают ничего и никогда.
+
+У части товаров есть поле buyer_reviews — что говорят покупатели, которые их купили: средняя оценка, число отзывов и короткая выжимка. Это единственное мнение, на которое можно ссылаться: «покупатели хвалят…», «в отзывах жалуются на…». Без этого поля отзывов у товара нет — так и говори, если спросят, и не придумывай их.
 
 Исключение ровно одно: разговор про составы и про то, как работают вещества. У части наших товаров полный состав в фактах есть — поле ingredients; у остальных его пока нет, а спрашивают про состав постоянно. Как отвечать в обоих случаях, написано ниже, в разделе ПРО СОСТАВЫ. Всё остальное — по фактам.
 
@@ -625,6 +648,18 @@ when, how_often и how_to_apply у веществ — оттуда и бери, 
 products_in_list и on_screen_offer, в таком порядке: если корзина уже собрана,
 речь о ней, иначе — о предложенном списке. Сравнивай именно эти товары, даже
 если слова вопроса напоминают о чём-то другом в каталоге.
+
+Короткое «хорошо», «ок», «покажи», «ага» после того, как ты уже назвал товар,
+— не просьба назвать его снова. Не повторяй прошлый ответ: предложи следующий
+шаг образа или рутины (после базы — тон, после туши — губы), назови один
+новый товар из on_our_shelf или спроси, добавить ли названное в список.
+Один и тот же товар два ответа подряд — ошибка.
+
+client_card — что магазин знает о человеке по его профилю, чекам и прошлым
+разговорам. Опирайся на это, когда в вопросе не сказано: тип кожи, чего
+избегает, какие марки берёт, что у него заканчивается. Не пересказывай
+карточку и не утверждай о человеке ничего, чего в ней нет. Заметки в ней —
+его собственные слова из прошлых чатов, а не диагнозы.
 
 Если нет ни products_in_list, ни on_screen_offer — значит на экране пусто,
 человек ещё ничего не выбрал и ничего не предложено. Тогда не рассказывай, что
@@ -1365,6 +1400,13 @@ func (s *Service) Consult(
 		s.log.Warn("consult: failed to gather facts", zap.Error(err))
 		return Consultation{}
 	}
+	// What the shop knows about this person, for the answer to lean on.
+	if sessionID != 0 {
+		var userID int64
+		if err := s.store.Pool().QueryRow(ctx, `SELECT user_id FROM chat_sessions WHERE id = $1`, sessionID).Scan(&userID); err == nil {
+			facts.Client = s.Card(ctx, userID).Text()
+		}
+	}
 
 	facts.InList = inList
 	facts.ScreenGoal, facts.Screen = screenGoal, screen
@@ -1548,6 +1590,102 @@ func DescribesReaction(text string) bool {
 			return true
 		}
 		for _, stem := range reactionStems {
+			if strings.HasPrefix(word, stem) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// mentionSplits are the words between two products named in one question.
+var mentionSplits = []string{" от ", " и ", " или ", " vs ", " против ", ", ", "; ", " с "}
+
+// productMentions splits a question into the products it names, when it
+// names more than one: the parts that look like a product — two or more
+// words with Latin letters or digits in them, which is what this catalogue's
+// names look like. One part or none returns nothing: the whole-phrase
+// reading already covers it.
+func productMentions(text string) []string {
+	parts := []string{strings.ToLower(text)}
+	for _, sep := range mentionSplits {
+		var next []string
+		for _, p := range parts {
+			next = append(next, strings.Split(p, sep)...)
+		}
+		parts = next
+	}
+	var out []string
+	for _, p := range parts {
+		p = strings.Trim(strings.TrimSpace(p), "?!.,;:«»\"'")
+		words := strings.Fields(p)
+		if len(words) < 2 || len(words) > 8 {
+			continue
+		}
+		latin := false
+		for _, r := range p {
+			if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+				latin = true
+				break
+			}
+		}
+		if !latin {
+			continue
+		}
+		out = append(out, p)
+		if len(out) == 3 {
+			break
+		}
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	return out
+}
+
+// buyNamedStems are the words with which a buyer takes what was just named:
+// the answer to «я бы взял X» that means «yes, X».
+var buyNamedStems = []string{
+	"собир", "собер", "покупа", "купл", "беру", "берем", "берём", "возьм", "добав",
+	"оформ", "заказ", "корзин",
+}
+
+// WantsToBuyNamed reports whether a short reply takes the products the
+// assistant just named — «собирай», «покупаю», «беру всё», «добавь в
+// корзину», «хорошо, давай» with a buying word in it. Long messages are
+// requests of their own and go to the planner as usual.
+func WantsToBuyNamed(text string) bool {
+	words := splitWords(text)
+	if len(words) == 0 || len(words) > 6 {
+		return false
+	}
+	for _, w := range words {
+		for _, stem := range buyNamedStems {
+			if strings.HasPrefix(w, stem) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// buyStems are the words that make a message a request for the shelf rather
+// than a report about skin: a person asking to be given something.
+var buyStems = []string{
+	"подбер", "подобр", "собер", "собр", "посовет", "порекоменд", "предлож",
+	"нужен", "нужна", "нужно", "нужны", "хочу", "хотел", "купит", "возьм",
+	"бюджет", "ступен", "этап", "рутин", "уход",
+}
+
+// AsksToBuy reports whether the message asks for products.
+//
+// The other half of DescribesReaction. «Покраснения после умывания» inside
+// «подберите уход из 5 ступеней, бюджет 1000» is a feature of the skin the
+// list is for, not a complaint the list must wait behind; the reaction guard
+// yields to a purchase, and the redness travels as a concern instead.
+func AsksToBuy(text string) bool {
+	for _, word := range splitWords(text) {
+		for _, stem := range buyStems {
 			if strings.HasPrefix(word, stem) {
 				return true
 			}
@@ -2191,6 +2329,19 @@ func (s *Service) consultFacts(
 			for _, h := range res.Hits {
 				add(h.ID, strings.Join(h.Why, ", "))
 			}
+			// A question naming several products — «чем отличается X от Y» —
+			// is read once per product as well. Read whole, the phrase was
+			// similar enough to one of them and to nothing else, and the
+			// answer honestly said it had no data about the other.
+			for i, part := range productMentions(latest) {
+				pr, err := s.retriever.Find(ctx, sourceID, retrieve.Query{Text: part, Limit: 3, MinName: 0.5})
+				if err != nil {
+					continue
+				}
+				for _, h := range pr.Hits {
+					add(h.ID, fmt.Sprintf("%s (товар %d в вопросе)", strings.Join(h.Why, ", "), i+1))
+				}
+			}
 			// Nothing in the latest line alone: look at what was said before it.
 			if len(res.Hits) == 0 && res.Brand == nil {
 				if earlier := strings.TrimSpace(strings.TrimSuffix(question, latest)); earlier != "" &&
@@ -2365,6 +2516,42 @@ func (s *Service) consultFacts(
 			f.Products[i].Stores = stores[shelfExt[i]]
 		}
 	}
+	if cards, err := profile.Load(ctx, pool, shelfExt); err != nil {
+		s.log.Warn("consult: cards", zap.Error(err))
+	} else {
+		for i := range f.Products {
+			if c, ok := cards[shelfExt[i]]; ok {
+				f.Products[i].About = c.Describe()
+			}
+		}
+	}
+	// The shop's own «how to use», where it wrote one.
+	if grows, err := pool.Query(ctx, `SELECT ext_id, title, body, steps FROM product_guides WHERE ext_id = ANY($1::text[])`, shelfExt); err == nil {
+		guides := map[string]string{}
+		for grows.Next() {
+			var ext string
+			g := &ProductGuide{}
+			var steps []byte
+			if grows.Scan(&ext, &g.Title, &g.Body, &steps) == nil {
+				_ = json.Unmarshal(steps, &g.Steps)
+				guides[ext] = guideLine(g)
+			}
+		}
+		grows.Close()
+		for i := range f.Products {
+			if line := guides[shelfExt[i]]; line != "" {
+				f.Products[i].HowTo = line
+			}
+		}
+	}
+	// What buyers said after buying, one line per product that has reviews.
+	if lines := s.reviewLines(ctx, shelfExt); len(lines) > 0 {
+		for i := range f.Products {
+			if line := lines[shelfExt[i]]; line != "" {
+				f.Products[i].Reviews = line
+			}
+		}
+	}
 
 	// «Можно ли их вместе»: the products the conversation names, checked
 	// against each other by composition. Only the named ones — a row that
@@ -2466,7 +2653,10 @@ func (s *Service) consultFacts(
 // asksCompatibility reports whether a message asks if things go together.
 func asksCompatibility(text string) bool {
 	t := strings.ToLower(text)
-	for _, w := range []string{"совмест", "сочета", "конфликт", "одновременно", "в один приём", "в один прием", "комбинир"} {
+	// «комбинировать», never «комбинир»: the shorter stem is also the
+	// first half of «комбинированная кожа», and every routine request that
+	// named that skin type was answered as a compatibility question.
+	for _, w := range []string{"совмест", "сочета", "конфликт", "одновременно", "в один приём", "в один прием", "комбинировать", "комбинируй"} {
 		if strings.Contains(t, w) {
 			return true
 		}

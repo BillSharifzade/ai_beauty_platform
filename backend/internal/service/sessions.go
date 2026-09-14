@@ -101,6 +101,13 @@ const (
 	assistantNotFoundReply = "Список собрал, но в наличии нет ни одной позиции — " +
 		"ни в одном из подключённых магазинов."
 
+	// assistantNothingChosenReply is the same moment when the shops did have
+	// the products and the assembly chose none of them — a budget nothing fits
+	// into, usually. Saying «нет в наличии» over a list of cards in stock was
+	// the assistant blaming the shelf for its own restraint.
+	assistantNothingChosenReply = "Варианты нашёл, но сам ничего не выбрал — " +
+		"отметьте подходящее в карточках или назовите бюджет, в который уложиться."
+
 	// assistantEmptyReply answers a request the assistant could not turn into
 	// a list. Building a basket out of the request's own words instead is how
 	// "собираюсь в сша, что мне купить?" became two positions missing from the
@@ -287,6 +294,7 @@ func planView(plan storedPlan) *dto.PlanView {
 			Unit:     it.Unit,
 			Optional: it.Role == dto.RoleOptional,
 			For:      it.For,
+			Reason:   it.Reason,
 		}
 
 		// Bounded rather than assumed to line up: the two travel in one jsonb
@@ -502,6 +510,7 @@ func (s *Service) SendMessage(
 	if err != nil {
 		return nil, err
 	}
+	s.recordEvent(ctx, userID, "chat_message", map[string]any{"session_id": sessionID, "chars": len(req.Content)})
 	if session.Stage == sqlc.SessionStageLocked {
 		return nil, apperr.Conflict(errChatLocked)
 	}
@@ -546,10 +555,38 @@ func (s *Service) SendMessage(
 	// facts up by, and lastUserMessage answers "what did they just say". A
 	// description of their own basket appended to that slice would be answered
 	// as if they had typed it.
-	forPlanner := s.withRecommended(ctx, sessionID, s.withActiveList(ctx, sessionID, conversation))
+	forPlanner := s.withClientCard(ctx, userID,
+		s.withRecommended(ctx, sessionID, s.withActiveList(ctx, sessionID, conversation)))
 
+	// What this turn taught us about the person, taken after the reply is
+	// sent: a note is a fact about the buyer, and the model that takes it
+	// reads only the buyer's own words.
+	defer func() {
+		snapshot := append([]dto.Message(nil), conversation...)
+		go s.rememberClient(userID, sessionID, snapshot)
+	}()
+
+	// The small deterministic intents — tonight's plan, «объясни чек», «что
+	// изменилось», a cheaper twin, a shelf audit — are answered from the
+	// tables, in words, before the model is asked at all: they work while the
+	// model is down, and a short reply to a list stays a reply to the list.
+	if !shortReply(content) {
+		if said, ok := s.intentReply(ctx, userID, sessionID, content, s.preferredSource()); ok && said.Text != "" {
+			return s.replyInWords(ctx, sessionID, said, session.Stage, planner.OriginModel, s.preferredSource())
+		}
+	}
 	plan, err := s.planner.Plan(ctx, forPlanner, "")
 	if err != nil {
+		// The model could not be asked. The buyer is told so, in the chat,
+		// rather than handed a basket built out of the words of their
+		// message — which is what the keyword fallback used to do, and what
+		// turned «подберите уход… жирная кожа» into a hair mask on the day
+		// the resolver lost api.openai.com.
+		var down *planner.ErrModelDown
+		if errors.As(err, &down) {
+			return s.replyInWords(ctx, sessionID, Consultation{Text: modelDownReply},
+				session.Stage, planner.OriginModel, s.preferredSource())
+		}
 		return nil, apperr.Unavailable("failed to plan the request", err)
 	}
 	s.carryBrand(ctx, plan, content)
@@ -684,6 +721,21 @@ func (s *Service) SendMessage(
 	// something, or its previous turn was a consultation at all — and an
 	// acceptance of a conversation is a request to carry on having it, not a
 	// new shopping list built out of the word "давай".
+	// «Собирай», «Покупаю», «Беру» after a consultation that named products
+	// is the buyer taking those products, not asking for more words. The
+	// consultation used to get this turn and repeat itself — «Есть BELITA
+	// amore основа под макияж, 48 сомони — в наличии» four times over, and
+	// no basket. The planner is asked once more with the named products in
+	// front of it (see withRecommended) and told to pin them.
+	if !answering && WantsToBuyNamed(lastUserMessage(conversation)) && s.lastReplyWasWords(ctx, sessionID) {
+		if named := s.recommendedProducts(ctx, sessionID); len(named) > 0 {
+			if forced := s.forceList(ctx, forPlanner, assistantPinRequest); forced != nil {
+				s.rememberBudget(ctx, sessionID, goalKey(forced.Goal), maxQuestionsPerGoal)
+				return s.propose(ctx, sessionID, forced, assistantPinnedReply)
+			}
+		}
+	}
+
 	if !answering && IsBareAcceptance(lastUserMessage(conversation)) &&
 		(offersToTell(consultOffer(conversation)) || s.lastReplyWasWords(ctx, sessionID)) {
 		if said := s.Consult(ctx, sessionID, plan.Source, conversation); said.Text != "" {
@@ -701,7 +753,14 @@ func (s *Service) SendMessage(
 	// The planner is told not to do that, and mostly will not. This does not
 	// rely on it: whether somebody in pain gets the safe answer should not
 	// turn on a model picking the right branch.
-	if plan.Refinement != nil && DescribesReaction(lastUserMessage(conversation)) {
+	//
+	// Unless the message is a request for the shelf. «Покраснения после
+	// умывания» inside «подберите уход из 5 ступеней, бюджет 1000» is a
+	// feature of the skin the list is for; answered as a complaint, the buyer
+	// got triage and a question about what they had been using, and the list
+	// they asked for never appeared.
+	if plan.Refinement != nil && DescribesReaction(lastUserMessage(conversation)) &&
+		!AsksToBuy(lastUserMessage(conversation)) {
 		if said := s.Consult(ctx, sessionID, plan.Source, conversation); said.Text != "" {
 			return s.replyInWords(ctx, sessionID, said, session.Stage, plan.Origin, plan.Source)
 		}
@@ -787,6 +846,21 @@ func (s *Service) SendMessage(
 // assistantNoSetsHint is added to the forced request when a list resolved to
 // nothing on the shelf: the planner's next try should build from what is there.
 const assistantNoSetsHint = "Готовых наборов в наличии нет — подберите отдельные средства под получателя и бюджет."
+
+// assistantPinRequest is what the buyer's «собирай» says to the planner: the
+// products the previous answer named, as positions, each pinned by
+// product_ref from the note the planner is shown.
+const assistantPinRequest = "Соберите список ровно из товаров, которые вы посоветовали в прошлом ответе и которые есть в наличии: " +
+	"одна позиция на товар, с product_ref из справки «ЧТО АССИСТЕНТ СОВЕТОВАЛ», ничего не добавляйте от себя, без вопросов."
+
+// assistantPinnedReply introduces that list.
+const assistantPinnedReply = "Собрал из того, что советовал:"
+
+// modelDownReply is what the buyer reads when the model cannot be reached.
+// A sentence, not a list: a list built without the model is a guess with a
+// confident face, and the buyer has no way to tell it from an answer.
+const modelDownReply = "Сейчас не получается связаться с моделью, и собирать список наугад я не буду. " +
+	"Попробуйте ещё раз через минуту — ваше сообщение я сохранил."
 
 // forceList asks the planner once more with the skip request appended, the
 // way the «хватит вопросов» button does, and returns the list or nil.
@@ -1430,6 +1504,9 @@ func (s *Service) ApprovePlan(
 
 	cart := built.Cart
 	reply := approveReply(built, cart.ItemCount)
+	if cart.ItemCount == 0 && nothingChosen(cart) {
+		reply = assistantNothingChosenReply
+	}
 
 	if _, err := s.store.AddMessage(ctx, sqlc.AddMessageParams{
 		SessionID: sessionID,
@@ -1450,6 +1527,7 @@ func (s *Service) ApprovePlan(
 		return nil, err
 	}
 
+	s.recordEvent(ctx, userID, "cart_approved", map[string]any{"session_id": sessionID, "message_id": req.MessageID})
 	return &dto.SendMessageResponse{
 		Type:  dto.ChatTypeResult,
 		Stage: dto.StageCart,
@@ -1495,6 +1573,22 @@ const maxNamedProducts = 5
 // reported alongside the additions rather than instead of them, because one
 // plan can do both — a new cream and a fourth bottle of the perfume — and the
 // buyer approved the whole list.
+// nothingChosen is an empty basket whose positions do have products: the
+// shelf answered, the assembly did not take anything from it.
+func nothingChosen(cart *dto.Cart) bool {
+	for _, goal := range cart.Goals {
+		for _, item := range goal.Items {
+			if item.Excluded || len(item.Options) == 0 {
+				continue
+			}
+			if firstChosen(item.Options) == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func approveReply(built assembled, itemCount int) string {
 	switch {
 	case itemCount == 0:
@@ -1623,7 +1717,11 @@ func withProducts(opening string, bought []boughtProduct) string {
 			last = p.For
 			fmt.Fprintf(&b, "\n%s:", capitaliseFirst(orAnyone(p.For)))
 		}
-		fmt.Fprintf(&b, "\n· %s", productLine(p))
+		line := productLine(p)
+		if p.Reason != "" {
+			line += ": " + p.Reason
+		}
+		fmt.Fprintf(&b, "\n· %s", line)
 	}
 
 	if rest > 0 {

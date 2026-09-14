@@ -93,6 +93,12 @@ func (h *Handler) ConfirmCart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// The gift and the pickup slot go on the draft first, so the confirmed
+	// cart carries them and a bad slot is refused before anything is spent.
+	if err := h.service.SetCartOptions(r.Context(), appmiddleware.UserID(r.Context()), sessionID, req); err != nil {
+		WriteError(w, r, err)
+		return
+	}
 	resp, err := h.service.ConfirmCart(r.Context(), appmiddleware.UserID(r.Context()), sessionID, req.RedeemPoints)
 	if err != nil {
 		WriteError(w, r, err)

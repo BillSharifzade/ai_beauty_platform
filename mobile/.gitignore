@@ -1,0 +1,12 @@
+build/
+!/HayatBeauty-debug.apk
+.gradle/
+.kotlin/
+local.properties
+*.iml
+.idea/
+build-first.log
+!/HayatBeauty-release.apk
+keystore/
+keystore.properties
+*.jks

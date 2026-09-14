@@ -36,7 +36,7 @@ func NewCached(store *db.Store, inner Planner, catalog Catalog, model string, lo
 //
 // It exists because a fingerprint can only hash values, and most of the
 // cleaning lives in Go rather than in data.
-const validationVersion = 13
+const validationVersion = 19
 
 // planFingerprint ties a cached plan to everything that shaped it.
 //

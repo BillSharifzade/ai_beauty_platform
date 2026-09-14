@@ -54,16 +54,38 @@ services:
     container_name: beauty-ai-api
     ports:
       - "${API_PORT:-8520}:8520"
+    # Docker's embedded resolver forwards to these for names outside the
+    # network. The host's own resolver blinked once — «lookup api.openai.com
+    # on 127.0.0.11:53: server misbehaving» — and the planner went down with
+    # it; two public upstreams make that a retry rather than an outage.
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    # The model endpoint can live on the host (a local Ollama when the paid
+    # key is out of credits); the container reaches it by this name.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Every BAI_* override from .env (model, endpoint, timeouts) reaches the
+    # container; the explicit entries below still win.
+    env_file:
+      - .env
     environment:
       BAI_DATABASE__HOST: postgres
       BAI_DATABASE__PORT: 5432
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # The container's route to a model endpoint on the host (empty = OpenAI).
+      BAI_OPENAI__ENDPOINT: ${BAI_OPENAI__ENDPOINT_DOCKER:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       # Web Push for the tracker's reminders; generate with `go run ./cmd/vapid >> .env`.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:hello@hbshop.tj}
+      # Uploaded guide media (photos, video) live outside the image so a
+      # rebuild does not lose them; the Dockerfile owns /data by the api user.
+      BAI_FILES_DIR: /data/files
+    volumes:
+      - beauty_ai_files:/data
     networks:
       - beauty-ai
     depends_on:
@@ -104,6 +126,8 @@ services:
 
 volumes:
   beauty_ai_pgdata:
+  # Product guide uploads (BAI_FILES_DIR); served back at /files/{id}.
+  beauty_ai_files:
   # Kept so a rerun does not re-download the module graph every time. A slow
   # eval is an eval that stops being run.
   beauty_ai_gomod:

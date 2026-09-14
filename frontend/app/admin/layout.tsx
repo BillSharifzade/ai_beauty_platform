@@ -26,6 +26,7 @@ import {
   TrendIcon,
   UsersIcon,
 } from "@/components/icons";
+import GlassSurface from "@/components/ui/GlassSurface";
 
 type NavLink = { href: string; label: string; icon: ReactNode };
 type NavGroup = { label: string; links: NavLink[] };
@@ -94,6 +95,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         { href: "/admin", label: "Источники", icon: <SourceIcon /> },
         { href: "/admin/reports", label: "Отчёты", icon: <ReportIcon /> },
         { href: "/admin/online", label: "Онлайн-канал", icon: <StoreIcon /> },
+        { href: "/admin/prompts", label: "Что спрашивают", icon: <ReportIcon /> },
+      ],
+    },
+    {
+      label: "Инструменты",
+      links: [
+        { href: "/admin/deadstock", label: "Мёртвый остаток", icon: <TagIcon /> },
+        { href: "/admin/promos", label: "Акции", icon: <TagIcon /> },
+        { href: "/admin/gaps", label: "Дыры ассортимента", icon: <CatalogueIcon /> },
+        { href: "/admin/supply", label: "Поставки и цена", icon: <TrendIcon /> },
+        { href: "/admin/dialogues", label: "Диалоги", icon: <ReportIcon /> },
+        { href: "/admin/cards", label: "Карточки", icon: <CatalogueIcon /> },
+        { href: "/admin/variants", label: "Варианты", icon: <CatalogueIcon /> },
+        { href: "/admin/brands", label: "Бренды", icon: <StoreIcon /> },
+        { href: "/admin/till", label: "Касса", icon: <InboxIcon /> },
       ],
     },
     // Setup and users are superadmin-only, and so are the endpoints behind
@@ -126,9 +142,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         />
       )}
 
-      <nav
+      <GlassSurface
+        as="nav"
         className={open ? "admin-nav open" : "admin-nav"}
         aria-label="Разделы панели"
+        height="100dvh"
+        borderRadius={0}
+        backgroundOpacity={0.82}
+        saturation={1.7}
+        displace={10}
       >
         <div className="admin-nav-brand">
           <Brand size={30} sub="панель магазина" />
@@ -188,10 +210,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             Вернуться в чат
           </Link>
         </div>
-      </nav>
+      </GlassSurface>
 
       <main className="admin-main">
-        <header className="admin-topbar">
+        <GlassSurface as="header" className="admin-topbar" borderRadius={0} backgroundOpacity={0.7} saturation={1.7} displace={10}>
           <Button
             variant="ghost"
             className="btn-icon"
@@ -201,7 +223,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <MenuIcon />
           </Button>
           <span className="admin-topbar-title">{current?.label ?? "Панель"}</span>
-        </header>
+        </GlassSurface>
 
         <div className="admin-inner" key={pathname}>
           {children}

@@ -236,7 +236,7 @@
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-sm);
-  animation: page-in var(--slow) var(--ease) both;
+  animation: page-in var(--slow) var(--ease) backwards;
 }
 
 .ranked-label {

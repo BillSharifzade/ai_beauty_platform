@@ -194,6 +194,21 @@ type CatalogueProduct struct {
 	// screen's whole job is to show which rows are missing one — which it
 	// cannot do without having looked.
 	Ingredients string `json:"ingredients,omitempty"`
+
+	// How long it lasts and keeps: the shop's own numbers (zero when
+	// unset) and the effective ones after the kind's defaults.
+	Lifecycle *ProductLifecycleInfo `json:"lifecycle,omitempty"`
+}
+
+// ProductLifecycleInfo is the shop's numbers and the effective ones for one
+// product row of the catalogue.
+type ProductLifecycleInfo struct {
+	UsageDays      int    `json:"usage_days,omitzero"`
+	ShelfLifeDays  int    `json:"shelf_life_days,omitzero"`
+	EffectiveUsage int    `json:"effective_usage"`
+	EffectiveShelf int    `json:"effective_shelf"`
+	Step           string `json:"step,omitempty"`
+	StepRU         string `json:"step_ru,omitempty"`
 }
 
 type CatalogueResponse struct {

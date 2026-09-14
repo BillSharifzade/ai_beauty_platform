@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useState } from "react";
 import { api, RequestError } from "@/lib/api";
 import type { CatalogueProduct, CatalogueResponse, SourceView } from "@/lib/types";
@@ -219,6 +221,7 @@ export default function CataloguePage() {
                   <th className="num">Цена</th>
                   <th className="num">Остаток</th>
                   <th>Состав</th>
+                  <th className="num">Хватает / хранится, дн</th>
                   <th>Метка</th>
                 </tr>
               </thead>
@@ -258,6 +261,12 @@ export default function CataloguePage() {
                       </Button>
                     </td>
                     <td className="num">
+                      <LifecycleCell product={product} />
+                    </td>
+                    <td className="num">
+                      <Link className="btn btn-ghost btn-sm" href={`/admin/catalogue/${product.id}/guide`}>
+                        Гайд
+                      </Link>
                       <Button size="sm" variant="ghost" onClick={() => setQrFor(product)}>
                         QR
                       </Button>
@@ -300,5 +309,61 @@ export default function CataloguePage() {
         />
       )}
     </div>
+  );
+}
+
+
+/**
+ * The shop's two numbers on a product, edited in place. Empty means «as the
+ * kind» and shows the effective value in faint type; a typed number is the
+ * product's own and is saved on blur for every store's row of the good.
+ */
+function LifecycleCell({ product }: { product: CatalogueProduct }) {
+  const info = product.lifecycle;
+  const [usage, setUsage] = useState<string>(info?.usage_days ? String(info.usage_days) : "");
+  const [shelf, setShelf] = useState<string>(info?.shelf_life_days ? String(info.shelf_life_days) : "");
+  const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
+
+  const save = async () => {
+    setState("saving");
+    try {
+      await api.setProductLifecycle(product.id, {
+        usage_days: Number(usage) || 0,
+        shelf_life_days: Number(shelf) || 0,
+      });
+      setState("saved");
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <span className="lc-cell" title={info?.step_ru ? `вид: ${info.step_ru}` : undefined}>
+      <input
+        className="field-input lc-input"
+        type="number"
+        min={0}
+        max={3650}
+        placeholder={info ? String(info.effective_usage) : "—"}
+        value={usage}
+        onChange={(e) => setUsage(e.target.value)}
+        onBlur={() => void save()}
+        aria-label="Хватает, дней"
+      />
+      <span className="faint">/</span>
+      <input
+        className="field-input lc-input"
+        type="number"
+        min={0}
+        max={3650}
+        placeholder={info ? String(info.effective_shelf) : "—"}
+        value={shelf}
+        onChange={(e) => setShelf(e.target.value)}
+        onBlur={() => void save()}
+        aria-label="Хранится, дней"
+      />
+      {state === "saved" && <span className="faint">✓</span>}
+      {state === "error" && <Badge tone="danger">не сохранилось</Badge>}
+    </span>
   );
 }

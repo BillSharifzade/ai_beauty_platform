@@ -481,6 +481,10 @@ textarea {
  * list's rows arriving one after another. Everything else is a state change
  * with a duration.
  */
+/* `backwards`, never `both`: a filled `transform: none` still counts as a
+ * transform, and a shell that keeps one becomes the containing block for
+ * every fixed drawer and tab bar inside it — the phone's tab bar then sat at
+ * the bottom of the document instead of the screen. */
 @keyframes page-in {
   from {
     opacity: 0;
@@ -493,11 +497,11 @@ textarea {
 }
 
 .page-in {
-  animation: page-in var(--slow) var(--ease) both;
+  animation: page-in var(--slow) var(--ease) backwards;
 }
 
 .stagger > * {
-  animation: page-in var(--slow) var(--ease) both;
+  animation: page-in var(--slow) var(--ease) backwards;
 }
 
 .stagger > *:nth-child(1) { animation-delay: 0ms; }
