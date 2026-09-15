@@ -1,12 +1,12 @@
 /*
  * The brand layer.
  *
- * Loaded last. It holds the things that make the interface Hayat Beauty's —
+ * Loaded last. It holds the things that make the interface the brand's —
  * the identity type, the one authored motion, the vision card — and nothing
  * that belongs to a component. Surfaces (app.css, admin.css, analytics.css)
  * own layout; ui.css owns the primitives; globals.css owns the tokens.
  *
- * Direction: the shop's own world, not a costume beside it. Fixel on the
+ * Direction: one world, not a costume beside it. Fixel on the
  * headings, the beam spent on one thing per screen, chrome only on the mark.
  */
 

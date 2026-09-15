@@ -1,9 +1,9 @@
 // Command markdown runs the expiry-discount agent once and prints what it
 // decided.
 //
-//	go run ./cmd/markdown -tenant hayat
-//	go run ./cmd/markdown -tenant hayat -report
-//	go run ./cmd/markdown -tenant hayat -mode active
+//	go run ./cmd/markdown -tenant lumi
+//	go run ./cmd/markdown -tenant lumi -report
+//	go run ./cmd/markdown -tenant lumi -mode active
 //
 // In production this is part of the forecast tick. Run by hand it is the shadow
 // period made legible — every price the agent would move and every limit it hit
@@ -23,6 +23,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
 	"beauty-ai/internal/markdown"
@@ -34,7 +35,7 @@ func main() {
 
 func run() int {
 	var (
-		tenantCode = flag.String("tenant", "hayat", "tenant code")
+		tenantCode = flag.String("tenant", brand.Tenant, "tenant code")
 		report     = flag.Bool("report", false, "replay history and score the predicate instead of deciding")
 		mode       = flag.String("mode", "", "set the markdown mode first: off, shadow or active")
 		holds      = flag.Int("holds", 10, "how many held decisions to list")

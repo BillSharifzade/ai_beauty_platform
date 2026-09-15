@@ -561,7 +561,7 @@ func (s *Service) countPendingEmbedding(ctx context.Context, sourceID int16) (in
 // have given them.
 //
 // Rows qualify when they carry a structure and no embedding: a catalogue that
-// declared its own types (internal/hbshop marks those rows as read), or a row
+// declared its own types (internal/shopfeed marks those rows as read), or a row
 // whose embedding failed to save on the day it was read. The sentence embedded
 // is the stored canonical form — the same one the structural pass builds and
 // the same shape a buyer's request is embedded in — with the name as the

@@ -365,7 +365,7 @@ func (s *Service) Suggest(ctx context.Context, sourceID int16, p Profile, timeOf
 
 	// Types that answer each step, in order of preference within the step.
 	//
-	// These are the shop's own kinds — what hbshop.tj files a product under —
+	// These are the shop's own kinds — what the retailer files a product under —
 	// including the spellings its catalogue actually uses («пенки для
 	// умывания», «тонеры и тоники», «spf-средства»). A kind missing from this
 	// list is a step the routine cannot fill, so the list errs on the side of

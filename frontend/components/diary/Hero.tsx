@@ -37,7 +37,7 @@ export function Hero({
       (pos) => {
         const loc = { lat: Math.round(pos.coords.latitude * 100) / 100, lon: Math.round(pos.coords.longitude * 100) / 100 };
         try {
-          localStorage.setItem("hb-loc", JSON.stringify(loc));
+          localStorage.setItem("lumi-loc", JSON.stringify(loc));
         } catch {}
         onLocate(loc);
         setLocating(false);

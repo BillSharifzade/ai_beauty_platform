@@ -1,12 +1,12 @@
 build/
-!/HayatBeauty-debug.apk
+!/Lumi-debug.apk
 .gradle/
 .kotlin/
 local.properties
 *.iml
 .idea/
 build-first.log
-!/HayatBeauty-release.apk
+!/Lumi-release.apk
 keystore/
 keystore.properties
 *.jks

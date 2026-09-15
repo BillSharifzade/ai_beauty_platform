@@ -339,10 +339,10 @@ function CreateSourceDialog({ onClose, onCreated }: { onClose: () => void; onCre
           включите видимость покупателям.
         </p>
         <Field label="Код" hint="Латиницей, без пробелов. По нему ассистент выбирает магазин.">
-          {(id) => <TextInput id={id} value={code} placeholder="hayat:hb-dushanbe" onChange={(e) => setCode(e.target.value)} />}
+          {(id) => <TextInput id={id} value={code} placeholder="lumi:dushanbe" onChange={(e) => setCode(e.target.value)} />}
         </Field>
         <Field label="Название">
-          {(id) => <TextInput id={id} value={name} placeholder="Hayat Beauty — Душанбе Молл" onChange={(e) => setName(e.target.value)} />}
+          {(id) => <TextInput id={id} value={name} placeholder="Душанбе Молл" onChange={(e) => setName(e.target.value)} />}
         </Field>
         <Field label="Категория" hint="Сначала по ней отбираются кандидаты, и только потом ассистент выбирает магазин.">
           {(id) => <Select id={id} value={category} onChange={setCategory} options={CATEGORIES} />}

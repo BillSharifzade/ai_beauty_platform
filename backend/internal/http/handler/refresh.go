@@ -12,7 +12,7 @@ import (
 	"beauty-ai/internal/refresh"
 )
 
-// Refresh is Hayat Refresh over HTTP: the buyer's three routes behind the
+// Refresh is the take-back programme over HTTP: the buyer's three routes behind the
 // ordinary sign-in, the counter's three behind the admin role.
 type Refresh struct {
 	pool *pgxpool.Pool

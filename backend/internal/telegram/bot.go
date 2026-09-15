@@ -33,6 +33,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
+
+	"beauty-ai/internal/brand"
 )
 
 const apiBase = "https://api.telegram.org/bot"
@@ -228,7 +230,7 @@ func (b *Bot) handle(ctx context.Context, m *message) error {
 	}
 }
 
-const helpText = `Консоль автопилота Hayat Beauty.
+var helpText = `Консоль автопилота ` + brand.Name + `.
 
 Что можно спросить прямо словами:
   «сколько потратили в этом месяце»

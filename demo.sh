@@ -58,15 +58,15 @@ if [ "$RESEED" = "1" ] || [ "${PRODUCTS:-0}" = "0" ]; then
   say "catalogue and sales world ($MONTHS months)"
   CAL=""
   if [ -d real_docs ] && ls real_docs/*.xlsx >/dev/null 2>&1; then
-    run_go ./cmd/realsales -dir ../real_docs -tenant hayat
+    run_go ./cmd/realsales -dir ../real_docs -tenant lumi
     CAL="-calibrate"
   fi
-  run_go ./cmd/synth -catalogue data/hbshop -months "$MONTHS" -seed 42 $CAL
+  run_go ./cmd/synth -catalogue data/catalogue -months "$MONTHS" -seed 42 $CAL
   say "forecast, markdown, procurement, repeat purchase"
-  run_go ./cmd/forecast -tenant hayat
-  run_go ./cmd/markdown -tenant hayat
-  run_go ./cmd/procure -tenant hayat
-  run_go ./cmd/repeat -tenant hayat
+  run_go ./cmd/forecast -tenant lumi
+  run_go ./cmd/markdown -tenant lumi
+  run_go ./cmd/procure -tenant lumi
+  run_go ./cmd/repeat -tenant lumi
 else
   echo "database already has $PRODUCTS products; RESEED=1 to rebuild"
 fi

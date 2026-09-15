@@ -391,7 +391,7 @@
   background: var(--beam);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 6px 16px rgba(244, 0, 161, 0.24);
+  box-shadow: 0 6px 16px rgba(200, 25, 124, 0.24);
 }
 
 .an-chip--solid:hover:not(:disabled) { color: #fff; border-color: transparent; }

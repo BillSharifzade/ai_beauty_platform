@@ -8,7 +8,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Hayat Beauty", body: "", url: "/app/diary", tag: "hb" };
+  let data = { title: "Lumi", body: "", url: "/app/diary", tag: "lumi" };
   try {
     data = { ...data, ...event.data.json() };
   } catch {
@@ -18,8 +18,8 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(data.title, {
       body: data.body,
       tag: data.tag,
-      icon: "/brand/hb-android-chrome-192x192.png",
-      badge: "/brand/hb-favicon.png",
+      icon: "/brand/icon-192.png",
+      badge: "/brand/favicon.png",
       data: { url: data.url },
       renotify: true,
     }),

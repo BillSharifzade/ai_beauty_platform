@@ -6,8 +6,8 @@
 -dontnote kotlinx.serialization.**
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
 -keepclasseswithmembers class kotlinx.serialization.json.** { kotlinx.serialization.KSerializer serializer(...); }
--keep,includedescriptorclasses class tj.hayat.beauty.**$$serializer { *; }
--keepclassmembers class tj.hayat.beauty.** { *** Companion; }
--keepclasseswithmembers class tj.hayat.beauty.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class app.lumi.**$$serializer { *; }
+-keepclassmembers class app.lumi.** { *** Companion; }
+-keepclasseswithmembers class app.lumi.** { kotlinx.serialization.KSerializer serializer(...); }
 # The models themselves: their field names are the JSON keys.
--keep @kotlinx.serialization.Serializable class tj.hayat.beauty.** { *; }
+-keep @kotlinx.serialization.Serializable class app.lumi.** { *; }

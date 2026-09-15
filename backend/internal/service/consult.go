@@ -160,7 +160,7 @@ type consultFacts struct {
 	// of those ingredients is a bug, not a suggestion.
 	Buyer *consultBuyer `json:"buyer,omitempty"`
 
-	// Hayat Refresh: the take-back programme and this buyer's points.
+	// Refresh: the take-back programme and this buyer's points.
 	// Present on every consultation, so «как сдать баночки» has an answer
 	// before the person has ever returned one.
 	Refresh *consultRefresh `json:"refresh,omitempty"`
@@ -768,13 +768,13 @@ kinds_in_stock — какие виды товаров этого бренда с
   не называй пустым — скажи, что записей нет. На «что ты обо мне знаешь»
   перечисли только то, что есть в buyer, и назови, чего не хватает.
 
-БАЛЛЫ И HAYAT REFRESH — поле refresh. У покупателя один счёт баллов: их
+БАЛЛЫ И ПРОГРАММА REFRESH — поле refresh. У покупателя один счёт баллов: их
 начисляют за покупки в чате и за пустые баночки, сданные на переработку
-(Hayat Refresh). refresh.programme — правила дословно (что принимают, сколько
+(программа Refresh). refresh.programme — правила дословно (что принимают, сколько
 баллов за что, сколько даёт покупка, как списать); refresh.points — сколько
 баллов у этого покупателя сейчас. На «сколько у меня баллов/бонусов», «как
 сдать баночки», «что даёт Refresh» отвечай по этим полям: назови баланс
-числом и предложи оформить сдачу на странице «Бьюти-трекер», раздел Hayat
+числом и предложи оформить сдачу на странице «Бьюти-трекер», раздел
 Refresh. Баллы списываются при подтверждении списка, не больше
 refresh.max_share от суммы. Не обещай баллов за то, чего нет в правилах, и не
 начисляй их сам.

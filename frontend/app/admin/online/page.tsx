@@ -52,7 +52,7 @@ export default function OnlinePage() {
 
   const exportMeta = (): WorkbookMeta => ({
     title: "Онлайн-канал",
-    subtitle: "заказы hbshop.tj по выгрузке магазина",
+    subtitle: "заказы сайта по выгрузке магазина",
     period: data ? monthLabel(data.month) : undefined,
     facts: h
       ? [
@@ -179,7 +179,7 @@ export default function OnlinePage() {
       <header className="admin-head">
         <div>
           <h1>Онлайн-канал</h1>
-          <p>Заказы hbshop.tj так, как их выгружает магазин. Единственные цифры в панели, которые не смоделированы.</p>
+          <p>Заказы сайта так, как их выгружает магазин. Единственные цифры в панели, которые не смоделированы.</p>
         </div>
         <div className="admin-head-actions">
           {data && data.months.length > 1 && (

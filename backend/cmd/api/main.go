@@ -123,7 +123,7 @@ func run() int {
 		beauty.MarkPrivate = svc.MarkPrivate
 		beauty.Routes(private)
 
-		// Hayat Refresh: the buyer's side of the take-back programme. The
+		// Refresh: the buyer's side of the take-back programme. The
 		// counter's side is mounted under the admin role below.
 		refreshH := handler.NewRefresh(pool)
 		refreshH.Routes(private)

@@ -12,7 +12,7 @@ import (
 // row. Read at the moment of asking rather than stored with the cart, because
 // stock is the one fact on a card that changes between two glances.
 //
-// Short names, because the card has one line: «Hayat Beauty — Сиема Молл» is
+// Short names, because the card has one line: «Сеть — Сиема Молл» is
 // «Сиема Молл» here.
 func (s *Service) storesFor(ctx context.Context, extIDs []string) map[string][]string {
 	out := map[string][]string{}

@@ -1,7 +1,7 @@
 // Command forecast runs the demand estimator, or scores it against a holdout.
 //
-//	go run ./cmd/forecast -tenant hayat                 # forecast and store
-//	go run ./cmd/forecast -tenant hayat -backtest       # score, store nothing
+//	go run ./cmd/forecast -tenant lumi                  # forecast and store
+//	go run ./cmd/forecast -tenant lumi -backtest        # score, store nothing
 //
 // The backtest is the part that matters. A forecaster nobody has scored is a
 // random number generator with good manners, and the autopilot is not allowed
@@ -15,6 +15,7 @@ import (
 	"os"
 	"time"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
 	"beauty-ai/internal/forecast"
@@ -26,7 +27,7 @@ func main() {
 
 func run() int {
 	var (
-		tenantCode = flag.String("tenant", "hayat", "tenant code")
+		tenantCode = flag.String("tenant", brand.Tenant, "tenant code")
 		horizon    = flag.Int("horizon", 21, "days ahead to forecast")
 		service    = flag.Float64("service", 0.95, "service level, 0..1")
 		backtest   = flag.Bool("backtest", false, "score against a holdout instead of storing")
@@ -34,7 +35,7 @@ func run() int {
 		step       = flag.Int("step", 0, "days between cutoffs; defaults to the horizon")
 		save       = flag.Bool("save", false, "persist backtest scores")
 		real       = flag.String("real", "", "score against the shop's own month, e.g. 2026-08 (cmd/realsales must have run)")
-		realSource = flag.String("real-source", "hayat:hb-online", "the source whose real sales the -real month describes")
+		realSource = flag.String("real-source", brand.OnlineSource, "the source whose real sales the -real month describes")
 	)
 	flag.Parse()
 

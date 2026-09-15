@@ -2,13 +2,13 @@
 // catalogue, its suppliers, and months of trading.
 //
 //	go run ./cmd/synth -months 18 -skus 900 -seed 42
-//	go run ./cmd/synth -months 32 -catalogue data/hbshop
+//	go run ./cmd/synth -months 32 -catalogue data/catalogue
 //
 // Without -catalogue the chain never existed: the goods are invented along
-// with everything else. With it the goods are Hayat Beauty's own, pulled off
-// hbshop.tj by cmd/hbshop, and only the trading is simulated — the shop
+// with everything else. With it the goods are a real retailer's, pulled off
+// its public API by cmd/shopfeed, and only the trading is simulated — the shop
 // publishes what it sells and not how it has sold, and three of the four
-// things this system does read the how. See internal/hbshop for the mapping.
+// things this system does read the how. See internal/shopfeed for the mapping.
 //
 // The seed is the point either way. The same seed produces the same world, so
 // a forecast result can be reproduced, a regression can be bisected, and two
@@ -24,9 +24,10 @@ import (
 	"os"
 	"time"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
-	"beauty-ai/internal/hbshop"
+	"beauty-ai/internal/shopfeed"
 	"beauty-ai/internal/synth"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -42,10 +43,10 @@ func run() int {
 		skus       = flag.Int("skus", 900, "approximate catalogue size (ignored with -catalogue)")
 		seed       = flag.Uint64("seed", 42, "random seed; the same seed rebuilds the same world")
 		regulars   = flag.Int("regulars", 1800, "pseudonymous returning customers")
-		tenantCode = flag.String("tenant", "hayat", "tenant code to write into (destructive)")
-		tenantName = flag.String("tenant-name", "Hayat Beauty", "tenant display name")
+		tenantCode = flag.String("tenant", brand.Tenant, "tenant code to write into (destructive)")
+		tenantName = flag.String("tenant-name", brand.Name, "tenant display name")
 
-		catalogue = flag.String("catalogue", "", "directory pulled by cmd/hbshop; the real goods instead of invented ones")
+		catalogue = flag.String("catalogue", "", "directory pulled by cmd/shopfeed; the real goods instead of invented ones")
 		demand    = flag.Float64("demand-scale", 1.0, "multiplier on every product's demand rate (with -catalogue)")
 		dryRun    = flag.Bool("dry-run", false, "build the catalogue and report on it; simulate and write nothing")
 		calibrate = flag.Bool("calibrate", false, "shape demand, hours and weekdays by the shop's own exports (run cmd/realsales first; with -catalogue)")
@@ -92,7 +93,7 @@ func run() int {
 		fmt.Printf("каталог: %s, период %s — %s, seed %d\n",
 			*catalogue, from.Format("2006-01-02"), to.Format("2006-01-02"), *seed)
 
-		dump, err := hbshop.Load(*catalogue)
+		dump, err := shopfeed.Load(*catalogue)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "read catalogue:", err)
 			return 1
@@ -100,7 +101,7 @@ func run() int {
 		fmt.Printf("  прочитано: %d товаров, %d брендов, %d магазинов\n",
 			len(dump.Items), len(dump.Brands), len(dump.Shops))
 
-		shops, err = hbshop.Shops(dump)
+		shops, err = shopfeed.Shops(dump)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "shops:", err)
 			return 1
@@ -117,13 +118,13 @@ func run() int {
 			return 1
 		}
 
-		opts := hbshop.Options{
+		opts := shopfeed.Options{
 			Actives:     actives,
 			DemandScale: *demand,
 			From:        from,
 		}
 		if *calibrate {
-			cal, err := loadCalibration(ctx, pool, *tenantCode, *tenantCode+":"+hbshop.CodeOnline)
+			cal, err := loadCalibration(ctx, pool, *tenantCode, *tenantCode+":"+shopfeed.CodeOnline)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "calibrate:", err)
 				return 1
@@ -133,7 +134,7 @@ func run() int {
 			fmt.Printf("  калибровка: %s, %d товаров с реальными продажами, %d заказов в логе\n",
 				cal.demand.Month.Format("2006-01"), len(cal.demand.Units), cal.orders)
 		}
-		products = hbshop.Catalogue(rng, dump, shops, opts)
+		products = shopfeed.Catalogue(rng, dump, shops, opts)
 
 		settle = func(shop, product int) (int, bool) {
 			p := products[product]
@@ -197,16 +198,16 @@ func run() int {
 
 // knownActives reads the consultant's ingredient vocabulary, so a composition
 // is read into the same actives the fact sheet names.
-func knownActives(ctx context.Context, pool *pgxpool.Pool) ([]hbshop.Active, error) {
+func knownActives(ctx context.Context, pool *pgxpool.Pool) ([]shopfeed.Active, error) {
 	rows, err := pool.Query(ctx, `SELECT inci, name_ru FROM beauty_actives ORDER BY inci`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var out []hbshop.Active
+	var out []shopfeed.Active
 	for rows.Next() {
-		var a hbshop.Active
+		var a shopfeed.Active
 		if err := rows.Scan(&a.INCI, &a.RU); err != nil {
 			return nil, err
 		}
@@ -253,7 +254,7 @@ func report(products []synth.GeneratedProduct, from time.Time) {
 // calibrationData is what the shop's own exports say about its trading:
 // per-product monthly units, and when in the day and the week orders come.
 type calibrationData struct {
-	demand   *hbshop.Calibration
+	demand   *shopfeed.Calibration
 	hours    [24]float64
 	weekdays [7]float64
 	orders   int
@@ -271,7 +272,7 @@ func loadCalibration(ctx context.Context, pool *pgxpool.Pool, tenant, source str
 	if month == nil {
 		return nil, fmt.Errorf("no real sales for %s — run cmd/realsales first", source)
 	}
-	cal := &calibrationData{demand: &hbshop.Calibration{Month: *month, Units: map[string]float64{}, UnmatchedShare: 0.35}}
+	cal := &calibrationData{demand: &shopfeed.Calibration{Month: *month, Units: map[string]float64{}, UnmatchedShare: 0.35}}
 
 	rows, err := pool.Query(ctx, `
 		SELECT ext_id, sum(units)::float8 FROM real_sku_sales

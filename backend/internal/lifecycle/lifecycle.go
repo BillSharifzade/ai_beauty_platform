@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"beauty-ai/internal/brand"
 )
 
 // Window is how many days before a product runs out the question is asked.
@@ -58,7 +60,7 @@ func (e *Engine) Rebuild(ctx context.Context) (int, error) {
 		      FROM users u
 		      JOIN online_orders o ON o.customer_ref = u.customer_ref
 		      JOIN products p ON p.ext_id = o.ext_id AND p.deleted_at IS NULL
-		      JOIN sources s ON s.id = p.source AND s.code = COALESCE(o.source_code, 'hayat:hb-online')
+		      JOIN sources s ON s.id = p.source AND s.code = COALESCE(o.source_code, $3)
 		     WHERE u.customer_ref IS NOT NULL
 		       AND o.status NOT IN ('cancelled', 'отменён', 'отменен')
 		       AND o.placed_at > now() - interval '365 days'
@@ -115,7 +117,7 @@ func (e *Engine) Rebuild(ctx context.Context) (int, error) {
 		    basis = EXCLUDED.basis,
 		    ends_on = CASE WHEN product_lifecycles.answer IS NULL THEN EXCLUDED.ends_on ELSE product_lifecycles.ends_on END,
 		    expires_on = EXCLUDED.expires_on,
-		    updated_at = now()`, personalMinPurchases, personalMinConfidence)
+		    updated_at = now()`, personalMinPurchases, personalMinConfidence, brand.OnlineSource)
 	if err != nil {
 		return 0, fmt.Errorf("rebuild lifecycles: %w", err)
 	}

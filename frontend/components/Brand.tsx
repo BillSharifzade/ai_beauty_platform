@@ -1,18 +1,21 @@
+import { BRAND } from "@/lib/brand";
+
 /**
  * The mark and the wordmark, drawn once.
  *
- * Hayat Beauty's monogram is a ring broken into three arcs around the letters
- * HB, on the brand's magenta. It is redrawn here as vector rather than dropped
- * in as the shop's PNG so it stays crisp at 24px in a sidebar and at 96px on a
- * sign-in card, takes the current theme's beam, and never ships a raster
- * nobody can recolour. The letters are strokes on purpose: a monoline HB reads
- * at any size, where the shop's own serifed H needs 40px to survive.
+ * The mark is a monoline L with a point of light in its crook — the L of the
+ * name, the dot of its i, and the one idea behind it: something lit. It is
+ * two primitives on a rounded tile, so the same drawing lives in this SVG,
+ * in the share card's canvas, in the Android vector and in the SwiftUI view,
+ * and stays crisp at 24px in a sidebar and at 96px on a sign-in card. Flat
+ * brand colour, white ink: a gradient reads as generated, a colour reads as
+ * a brand.
  */
 
 export function Mark({
   size = 28,
   className,
-  title = "Hayat Beauty",
+  title = BRAND,
 }: {
   size?: number;
   className?: string;
@@ -27,35 +30,25 @@ export function Mark({
       role="img"
       aria-label={title}
     >
-      {/* Flat brand pink: a gradient reads as generated, a colour reads as a brand. */}
-      <rect width="64" height="64" rx="18" fill="#f400a1" />
-      {/* Three arcs. A full ring reads as a badge; the gaps are the brand. */}
-      <circle
-        cx="32"
-        cy="32"
-        r="24.5"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray="40 11.3"
-        transform="rotate(-100 32 32)"
-      />
+      <rect width="64" height="64" rx="18" fill="#c8197c" />
+      {/* The L: a stem, a soft inner corner, a foot. */}
       <path
-        d="M20 23v18M20 32h11M31 23v18M38 23v18M38 23h6a4 4 0 0 1 0 8h-6M38 31h7a4.6 4.6 0 0 1 0 9.2h-7"
+        d="M22 17v25a5 5 0 0 0 5 5h17"
         fill="none"
         stroke="#fff"
-        strokeWidth="4.2"
+        strokeWidth="7"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* The light in the crook. */}
+      <circle cx="40" cy="28" r="5.5" fill="#fff" />
     </svg>
   );
 }
 
-/** «HAYAT BEAUTY», set the way the shop sets it: wide, upright, all caps. */
+/** The wordmark: wide, upright, all caps (the CSS sets the case). */
 export function Wordmark({ className }: { className?: string }) {
-  return <span className={["wordmark", className ?? ""].join(" ").trim()}>Hayat Beauty</span>;
+  return <span className={["wordmark", className ?? ""].join(" ").trim()}>{BRAND}</span>;
 }
 
 /** The mark beside the wordmark — the lockup used at the top of every shell.
@@ -71,7 +64,7 @@ export function Brand({
   sub?: string;
 }) {
   return (
-    <span className="brand" aria-label="Hayat Beauty">
+    <span className="brand" aria-label={BRAND}>
       <Mark size={size} className="brand-mark" title="" />
       {!compact && (
         <span className="brand-text">

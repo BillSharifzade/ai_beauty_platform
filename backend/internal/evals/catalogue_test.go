@@ -21,7 +21,7 @@ import (
 // 44 as the shop ids. Every one of those was true of the catalogue on the day
 // it was written and false the day the catalogue changed — first when a
 // re-seed renumbered the shops, then for good when the invented goods were
-// replaced by Hayat Beauty's real ones, which do stock eye cream, nail polish
+// replaced by the retailer's real ones, which do stock eye cream, nail polish
 // and children's shampoo, and whose brands are Maybelline and CeraVe. The
 // whole suite failed on a database that was working perfectly, which is the
 // one thing an eval suite must never do: after that, nobody reads it.

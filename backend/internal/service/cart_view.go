@@ -130,7 +130,7 @@ func (s *Service) loadCartPass(
 		}
 	}
 
-	// Hayat Refresh points spent on this basket, from the ledger. A read
+	// Refresh points spent on this basket, from the ledger. A read
 	// that fails costs the discount line, not the basket.
 	rf := refresh.New(s.store.Pool())
 	if n, err := rf.RedeemedFor(ctx, cartID); err == nil && n > 0 {

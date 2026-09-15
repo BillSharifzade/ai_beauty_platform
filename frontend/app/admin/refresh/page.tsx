@@ -21,6 +21,7 @@ import { Kpi } from "@/components/charts/Kpi";
 import { ExportButton } from "@/components/ExportButton";
 import type { Sheet, WorkbookMeta } from "@/lib/xlsx";
 import { Explain } from "@/components/Explain";
+import { REFRESH } from "@/lib/brand";
 
 type Filter = RefreshStatus | "all";
 
@@ -40,7 +41,7 @@ const STATUS_LABEL: Record<RefreshStatus, string> = {
 };
 
 /**
- * Hayat Refresh, from the counter's side.
+ * The take-back programme, from the counter's side.
  *
  * A code comes in — typed, or scanned into ?code= — and a person looks in
  * the bag, corrects the lines to what is actually there, and presses accept.
@@ -92,7 +93,7 @@ export default function RefreshAdminPage() {
   };
 
   const exportMeta = (): WorkbookMeta => ({
-    title: "Hayat Refresh",
+    title: REFRESH,
     subtitle: "пустые баночки на переработку — заявки, приёмка, баллы",
     filters: { Фильтр: code ? `код ${code}` : FILTERS.find((f) => f.key === filter)?.label ?? filter },
     facts: stats
@@ -200,7 +201,7 @@ export default function RefreshAdminPage() {
   return (
     <div className="an page-in">
       <header className="an-head">
-        <h1 className="admin-title">Hayat Refresh</h1>
+        <h1 className="admin-title">{REFRESH}</h1>
         <div className="an-head-actions">
           <ExportButton name="refresh" sheets={exportSheets} meta={exportMeta} disabled={!rows} />
         </div>

@@ -21,7 +21,7 @@ import {
  *
  * Every chart takes plain arrays and a `format` for the values, measures its
  * own container, and shows a tooltip under the pointer. Colour comes from
- * `--chart-1..5`; the pink is always series one.
+ * `--chart-1..5`; the brand colour is always series one.
  */
 
 /* ---- Shared ------------------------------------------------------------ */
@@ -158,7 +158,7 @@ export function Sparkline({
 }
 
 /* ---- Area chart ---------------------------------------------------------
- * A value over days. The pink line is the series; the grey dashed line is a
+ * A value over days. The brand-coloured line is the series; the grey dashed line is a
  * comparison (last period, or a forecast) when given.
  */
 export interface Point {

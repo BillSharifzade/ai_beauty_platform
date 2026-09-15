@@ -1364,7 +1364,7 @@ func (s *Service) candidatesFor(
 // of a name wins — the lists arrive ordered by relevance and then price, so
 // that is the better-ranked or the cheaper one — and a row with stock wins
 // over one without. Sizes are not collapsed: a repeated name that differs
-// by volume carries the volume in it (see hbshop.Catalogue), so the two are
+// by volume carries the volume in it (see shopfeed.Catalogue), so the two are
 // two names.
 func oneOfEachName(rows []sqlc.PriceCandidatesRow) []sqlc.PriceCandidatesRow {
 	if len(rows) < 2 {
@@ -2213,7 +2213,7 @@ func (s *Service) ConfirmCart(ctx context.Context, userID, sessionID int64, rede
 		return nil, apperr.Internal("failed to record the sale", err)
 	}
 
-	// Hayat Refresh points, spent in the same transaction as the sale they
+	// Refresh points, spent in the same transaction as the sale they
 	// discount: a basket confirmed without its discount, or a discount
 	// booked against a basket that failed to confirm, are both wrong.
 	// Points are one currency: what this basket spends is written first, and

@@ -127,28 +127,28 @@ export default function SetupPage() {
                 detail={`${num(s.forecasts)} прогнозов по товарам`}
                 at={s.forecast_at}
                 href="/admin/dashboard"
-                cmd="go run ./cmd/forecast -tenant hayat"
+                cmd="go run ./cmd/forecast -tenant lumi"
               />
               <Pass
                 title="Автопилот уценки"
                 detail={`${num(s.markdowns)} действующих уценок`}
                 at={undefined}
                 href="/admin/markdowns"
-                cmd="go run ./cmd/markdown -tenant hayat"
+                cmd="go run ./cmd/markdown -tenant lumi"
               />
               <Pass
                 title="Повторные покупки"
                 detail={`${num(s.repeat_pairs)} пар покупатель–товар`}
                 at={s.repeat_at}
                 href="/admin/retention"
-                cmd="go run ./cmd/repeat -tenant hayat"
+                cmd="go run ./cmd/repeat -tenant lumi"
               />
               <Pass
                 title="Закупочный автопилот"
                 detail={`${num(s.orders)} заявок, ${num(s.orders_sent)} отправлено`}
                 at={undefined}
                 href="/admin/orders"
-                cmd="go run ./cmd/procure -tenant hayat"
+                cmd="go run ./cmd/procure -tenant lumi"
               />
               <Pass
                 title="Утренний отчёт"
@@ -204,18 +204,18 @@ export default function SetupPage() {
                 <h2 className="panel-title">Откуда каталог</h2>
               </div>
               <p className="panel-hint">
-                Товары — реальный каталог hbshop.tj, четыре магазина сети. История продаж — смоделирована под эти
+                Товары — реальный каталог сети, четыре магазина. История продаж — смоделирована под эти
                 товары, потому что магазин публикует остатки, но не чеки. Загрузка и модели запускаются командами
                 с сервера; страница только показывает, что получилось.
               </p>
               <Explain title="Команды загрузки">
                 <pre className="setup-cmd">
-{`go run ./cmd/hbshop -out data/hbshop
-go run ./cmd/synth -catalogue data/hbshop -months 25 -seed 42
-go run ./cmd/forecast  -tenant hayat
-go run ./cmd/markdown  -tenant hayat
-go run ./cmd/procure   -tenant hayat
-go run ./cmd/repeat    -tenant hayat`}
+{`go run ./cmd/shopfeed -out data/catalogue
+go run ./cmd/synth -catalogue data/catalogue -months 25 -seed 42
+go run ./cmd/forecast  -tenant lumi
+go run ./cmd/markdown  -tenant lumi
+go run ./cmd/procure   -tenant lumi
+go run ./cmd/repeat    -tenant lumi`}
                 </pre>
               </Explain>
             </section>

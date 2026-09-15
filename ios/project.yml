@@ -1,0 +1,57 @@
+# XcodeGen spec. On a Mac with Xcode 26:
+#     brew install xcodegen && xcodegen generate && open Lumi.xcodeproj
+# Then set your team under Signing & Capabilities and run on a device or the
+# iOS 26 simulator.
+name: Lumi
+options:
+  bundleIdPrefix: app.lumi
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Lumi:
+    type: application
+    platform: iOS
+    sources:
+      - path: Lumi
+        excludes: ["Info.plist"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.lumi.ios
+        PRODUCT_NAME: Lumi
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Lumi/Info.plist
+      properties:
+        CFBundleDisplayName: Lumi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Automatic
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "Сфотографируйте флакон — ассистент найдёт его на полке."
+        NSMicrophoneUsageDescription: "Скажите голосом, что подобрать."
+        NSSpeechRecognitionUsageDescription: "Речь превращается в текст запроса ассистенту."
+        NSLocationWhenInUseUsageDescription: "Погода и УФ-индекс для советов по уходу там, где вы находитесь."
+        NSPhotoLibraryUsageDescription: "Фото флакона из галереи и фотографии к отзывам."
+        # The API is plain HTTP on an IP address for now; ATS exceptions
+        # cannot name an IP, so the whole restriction is lifted. Tighten this
+        # to an NSExceptionDomains entry once the server has a domain and TLS.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [app.lumi.ios.notify]

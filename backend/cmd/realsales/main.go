@@ -1,6 +1,6 @@
 // realsales loads the shop's own exports next to the simulated world.
 //
-//	go run ./cmd/realsales -dir ../real_docs -tenant hayat
+//	go run ./cmd/realsales -dir ../real_docs -tenant lumi
 //
 // Two kinds of file are understood, told apart by their sheets: the customer
 // report («Заказы по клиентам» — one row per online order) and the monthly
@@ -34,8 +34,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/xuri/excelize/v2"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
+	"beauty-ai/internal/shopfeed"
 )
 
 func main() { os.Exit(run()) }
@@ -43,8 +45,8 @@ func main() { os.Exit(run()) }
 func run() int {
 	var (
 		dir    = flag.String("dir", "../real_docs", "folder with the shop's xlsx exports")
-		tenant = flag.String("tenant", "hayat", "tenant code")
-		source = flag.String("source", "hayat:hb-online", "source code the online orders and the ABC belong to")
+		tenant = flag.String("tenant", brand.Tenant, "tenant code")
+		source = flag.String("source", brand.OnlineSource, "source code the online orders and the ABC belong to")
 	)
 	flag.Parse()
 
@@ -234,11 +236,11 @@ func storeOf(pickup string) string {
 	p := strings.ToLower(pickup)
 	switch {
 	case strings.Contains(p, "ватан"), strings.Contains(p, "дехлави"):
-		return "hayat:hb-vatan"
+		return brand.Tenant + ":" + shopfeed.CodeShop3
 	case strings.Contains(p, "сиёма"), strings.Contains(p, "сиема"), strings.Contains(p, "siema"):
-		return "hayat:hb-siema"
+		return brand.Tenant + ":" + shopfeed.CodeShop1
 	case strings.Contains(p, "садбарг"), strings.Contains(p, "sadbarg"):
-		return "hayat:hb-sadbarg"
+		return brand.Tenant + ":" + shopfeed.CodeShop2
 	}
 	return ""
 }

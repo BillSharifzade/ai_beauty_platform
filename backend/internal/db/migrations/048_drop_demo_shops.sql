@@ -4,7 +4,7 @@
 -- The two donor demo shops — a supermarket and a pharmacy left over from the
 -- project this one was forked from — have had no products since the real
 -- catalogue arrived, and a disabled shop with a grocery description sitting
--- beside four Hayat Beauty stores was only confusing the admin. They go, with
+-- beside the chain's four real stores was only confusing the admin. They go, with
 -- the raw tables their fixtures were loaded from. Everything that could point
 -- at them is already empty; the deletes below are belt and braces so a
 -- deployment where it is not still comes out clean.

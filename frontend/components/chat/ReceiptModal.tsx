@@ -2,6 +2,7 @@
 
 import type { Cart } from "@/lib/types";
 import { Button, Dialog, Money } from "@/components/ui";
+import { POINTS } from "@/lib/brand";
 
 /**
  * The confirmed list, grouped the way it will be used: one section per shop,
@@ -91,7 +92,7 @@ export function ReceiptModal({
       {cart.points_redeemed > 0 && (
         <>
           <div className="cart-line">
-            <span>Баллы Hayat · {cart.points_redeemed}</span>
+            <span>{POINTS} · {cart.points_redeemed}</span>
             <span>
               −<Money value={cart.discount} />
             </span>

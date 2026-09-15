@@ -675,7 +675,7 @@ export const api = {
 
   pushTest: () => request<{ sent: number }>("/skin/push/test", post()),
 
-  /* ---- Hayat Refresh ---- */
+  /* ---- Refresh (the take-back programme) ---- */
 
   refresh: () => request<RefreshSummary>("/refresh"),
 

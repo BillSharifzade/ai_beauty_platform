@@ -344,7 +344,7 @@ type GeneratedProduct struct {
 	PurchasePrice float64
 
 	// What a real catalogue says beyond what the generator invents. All empty
-	// for a generated product; see internal/hbshop and migration 043.
+	// for a generated product; see internal/shopfeed and migration 043.
 	Description  string
 	Images       []string
 	ImageURL     string

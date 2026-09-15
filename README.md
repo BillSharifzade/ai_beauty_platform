@@ -1,10 +1,11 @@
-# Hayat Beauty: ассистент магазина
+# Lumi: ассистент магазина косметики
 
 Отвечает покупателям по реальным остаткам, считает спрос и сам оформляет заявки
 поставщикам в пределах бюджета, который задал владелец.
 
-Каталог здесь настоящий: 11 032 позиции сети Hayat Beauty, выгруженные из
-hbshop.tj. Магазин публикует товары и остатки, но не чеки, поэтому история
+Каталог здесь настоящий: 11 032 позиции реальной сети из трёх магазинов и
+сайта, выгруженные из её открытого API (`cmd/shopfeed`). Магазин публикует
+товары и остатки, но не чеки, поэтому история
 торговли смоделирована поверх реального ассортимента и откалибрована по
 выгрузкам продаж за реальный месяц.
 
@@ -24,7 +25,7 @@ hbshop.tj. Магазин публикует товары и остатки, н�
 | **Снабженец** | Видит дыру в остатках, считает доходность и сравнивает поставщиков по итоговой стоимости, а не по прайсу. Работает в рамке: месячный бюджет, порог маржи, потолок запаса, ручное подтверждение для холодного старта. |
 | **Аналитик** | Короткий отчёт в Telegram к открытию магазина: что заказано и почему, сколько денег осталось, что горит по сроку, что стоит уценить. |
 
-И ещё: дневник кожи с недельным уходом и трекингом, приём пустых банок Hayat
+И ещё: дневник кожи с недельным уходом и трекингом, приём пустых банок Lumi
 Refresh с баллами, машинная витрина для чужих ИИ-агентов, выгрузки XLSX на
 каждом экране с данными.
 
@@ -63,13 +64,13 @@ RESEED=1 ./demo.sh     # пересобрать мир поверх непуст
 ```
 backend/          Go 1.27, chi, Postgres 18 + pgvector, sqlc, миграции в internal/db
   cmd/            api, worker и одноразовые проходы: forecast, markdown, procure,
-                  repeat, synth, hbshop, realsales, migrate, vapid
+                  repeat, synth, shopfeed, realsales, migrate, vapid
   internal/       planner, retrieve, forecast, procure, commerce, skin, refresh,
                   vision, llm, evals и остальные слои
-  data/hbshop/    выгруженный каталог: shops, categories, brands, items.jsonl
+  data/catalogue/ выгруженный каталог: shops, categories, brands, items.jsonl
   README.md       архитектура целиком: слои, схема данных, evals, история дефектов
 frontend/         Next.js 16, React 19, серверные компоненты, свой прокси к API
-  app/            лендинг, /app (чат), /app/diary (трекер), /admin (13 экранов)
+  app/            /app (чат), /app/diary (трекер), /admin (13 экранов); / открывает /app
   components/     charts, chat, diary, admin, landing, product, ui
 demo.sh           одна команда от чистого клона до работающего демо
 probe.py          прогоняет пачку запросов через планировщик и показывает,
@@ -100,9 +101,9 @@ cd frontend && CHROME=/usr/bin/google-chrome-stable node shots-polish.mjs       
 
 ```bash
 cd backend
-go run ./cmd/hbshop -out data/hbshop                       # перевыгрузить каталог, ~6.5 мин
+go run ./cmd/shopfeed -out data/catalogue                  # перевыгрузить каталог, ~6.5 мин
 go run ./cmd/realsales -dir ../real_docs                   # выгрузки продаж магазина, xlsx
-go run ./cmd/synth -catalogue data/hbshop -months 25 -seed 42 -calibrate
+go run ./cmd/synth -catalogue data/catalogue -months 25 -seed 42 -calibrate
 ```
 
 `-calibrate` подгоняет спрос, часы и дни недели под реальный месяц. Пересев

@@ -1,7 +1,7 @@
 // Command profile reads the shop's rows into product cards.
 //
-//	go run ./cmd/profile -source hayat:hb-online -face          # face care in stock, first pass
-//	go run ./cmd/profile -source hayat:hb-online                # everything in stock there
+//	go run ./cmd/profile -source lumi:online -face          # face care in stock, first pass
+//	go run ./cmd/profile -source lumi:online                # everything in stock there
 //	go run ./cmd/profile -all                                   # the whole catalogue, any stock
 //	go run ./cmd/profile -dry-run -face                         # count and show what would be read
 //	go run ./cmd/profile -show 12345                            # print one card
@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
 	"beauty-ai/internal/llm"
@@ -28,7 +29,7 @@ func main() { os.Exit(run()) }
 
 func run() int {
 	var (
-		sourceCode = flag.String("source", "hayat:hb-online", "shop code; ignored with -all")
+		sourceCode = flag.String("source", brand.OnlineSource, "shop code; ignored with -all")
 		all        = flag.Bool("all", false, "every shop, any stock")
 		anyStock   = flag.Bool("any-stock", false, "include goods with no stock")
 		face       = flag.Bool("face", false, "only the kinds a face routine is built from")

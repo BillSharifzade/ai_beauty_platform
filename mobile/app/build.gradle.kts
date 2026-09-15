@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "tj.hayat.beauty"
+    namespace = "app.lumi"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "tj.hayat.beauty"
+        applicationId = "app.lumi"
         minSdk = 26
         targetSdk = 36
         versionCode = 6

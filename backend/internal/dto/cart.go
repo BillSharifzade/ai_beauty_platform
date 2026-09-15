@@ -212,7 +212,7 @@ type Cart struct {
 	ItemCount   int               `json:"item_count"`
 	ConfirmedAt string            `json:"confirmed_at,omitempty"`
 
-	// Hayat Refresh: points spent on this basket, what they took off, and
+	// Refresh: points spent on this basket, what they took off, and
 	// what is left to pay. Zero on a draft; read back from the ledger on
 	// every load after confirmation — the ledger is the record, and a copy
 	// on the cart would be a second number to keep equal to it.
@@ -224,7 +224,7 @@ type Cart struct {
 }
 
 // ConfirmCartRequest is the one choice a buyer makes at confirmation: how
-// many Hayat Refresh points to spend. Zero, or an absent body, spends none.
+// many Refresh points to spend. Zero, or an absent body, spends none.
 type ConfirmCartRequest struct {
 	RedeemPoints int `json:"redeem_points"`
 

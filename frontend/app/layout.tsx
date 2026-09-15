@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -36,12 +37,10 @@ const inter = localFont({
 
 // The display face carries the identity; Inter carries the work.
 //
-// Fixel Display is the face hbshop.tj sets its own headings and buttons in: a
-// geometric grotesk with full Cyrillic, drawn wide and upright. Using the shop's
-// face rather than one chosen beside it is what makes the assistant read as the
-// shop's, not as a tool that was pointed at it. Four static weights, vendored
-// from the shop's own bundle; the light weight is for big numbers, semibold for
-// the wordmark and headings, medium for labels and buttons.
+// Fixel Display (MacPaw, OFL): a geometric grotesk with full Cyrillic, drawn
+// wide and upright, which is what the wordmark and the headings are set in.
+// Four static weights, self-hosted; the light weight is for big numbers,
+// semibold for the wordmark and headings, medium for labels and buttons.
 const fixel = localFont({
   src: [
     { path: "./fonts/fixel-display-light.woff2", style: "normal", weight: "300" },
@@ -54,17 +53,16 @@ const fixel = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Hayat Beauty — ассистент",
-  description:
-    "Ассистент Hayat Beauty отвечает покупателям по реальным остаткам магазинов, ведёт дневник кожи, предсказывает спрос и сам оформляет заявки поставщикам в пределах заданного бюджета.",
+  title: `${BRAND} — ассистент`,
+  description: `Ассистент ${BRAND} отвечает покупателям по реальным остаткам магазинов, ведёт дневник кожи, предсказывает спрос и сам оформляет заявки поставщикам в пределах заданного бюджета.`,
   icons: {
-    icon: "/brand/hb-favicon.png",
-    apple: "/brand/hb-apple-touch-180.png",
+    icon: "/brand/favicon.png",
+    apple: "/brand/apple-touch-180.png",
   },
   // Installable: the tracker opens as an app from the home screen, with the
   // manifest's shortcuts, and the same routes serve a future native shell.
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Hayat Beauty" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: BRAND },
 };
 
 export const viewport: Viewport = {
@@ -79,7 +77,7 @@ export const viewport: Viewport = {
 // Runs before the first paint, so a stored theme never flashes the other one.
 // Kept tiny and dependency-free on purpose: it is the only script on the
 // critical path. The key matches lib/theme.ts.
-const themeBoot = `(function(){try{var t=localStorage.getItem("hb-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}}catch(e){}})();`;
+const themeBoot = `(function(){try{var t=localStorage.getItem("lumi-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

@@ -1,4 +1,4 @@
-# Hayat Beauty — Android
+# Lumi — Android
 
 Kotlin + Jetpack Compose, one module, minSdk 26, targetSdk 36. The chat is the
 first screen; the tracker («Уход») and the profile are a tab away. Liquid
@@ -61,8 +61,8 @@ Not built yet: iOS, offline cache, deep-link routing beyond opening the app.
 ## Release build
 
 `./gradlew assembleRelease` makes a signed, R8-shrunk APK (about 2 MB) when
-`keystore.properties` and `keystore/hayat-release.jks` are present next to
+`keystore.properties` and `keystore/lumi-release.jks` are present next to
 this file. Both are ignored by git: **back the keystore and its password up**,
 an app signed with a different key cannot update an installed one. Without the
 files the build still succeeds and produces an unsigned APK. The signed result
-is copied to `HayatBeauty-release.apk`; the debug one to `HayatBeauty-debug.apk`.
+is copied to `Lumi-release.apk`; the debug one to `Lumi-debug.apk`.

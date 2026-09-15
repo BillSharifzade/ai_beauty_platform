@@ -754,7 +754,7 @@ func (b *Beauty) tenantOf(r *http.Request, userID int64) (int64, error) {
 // sourceParam resolves which shop a request is about.
 //
 // Optional, and it accepts either the numeric id or the code an admin typed
-// ("hayat:hb-online"). Both concessions come from the same place: the buyer's
+// (brand.OnlineSource). Both concessions come from the same place: the buyer's
 // chat never picks a shop — the planner does, server-side — so the browser has
 // no id to send, and the only endpoint that would tell it one is behind the
 // admin role. Requiring the parameter would have made the photo and voice

@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { TrashIcon, WarnIcon } from "@/components/icons";
 import { ProductCard } from "./ProductCard";
+import { POINTS, REFRESH } from "@/lib/brand";
 
 interface Props {
   cart: Cart;
@@ -16,7 +17,7 @@ interface Props {
   onAlternative: (itemId: number, productId: number) => void;
   onDelete: (itemId: number) => void;
   onClear: () => void;
-  /** Confirm, spending this many Hayat Refresh points (zero for none). */
+  /** Confirm, spending this many Refresh points (zero for none). */
   onConfirm: (redeemPoints: number, options: CartOptions) => void;
   onShowReceipt: () => void;
   onSpinoff: () => void;
@@ -47,7 +48,7 @@ export function CartView({
   const [slotLocal, setSlotLocal] = useState("");
   const incomplete = cart.goals.filter((goal) => !goal.complete);
 
-  // Hayat Refresh: the one choice at confirmation. The balance is read when
+  // The take-back points: the one choice at confirmation. The balance is read when
   // a draft is shown; the cap is the rules' share of the total, and the
   // server refuses anything above it rather than trimming quietly.
   const [bonus, setBonus] = useState<RefreshSummary | null>(null);
@@ -128,8 +129,8 @@ export function CartView({
               disabled={maxPoints === 0 || busy}
               label={
                 maxPoints > 0
-                  ? `Списать ${maxPoints} ${plural(maxPoints, "балл", "балла", "баллов")} Hayat Refresh (−${maxPoints * bonus.rules.point_value} с.)`
-                  : `Баллы Hayat: ${bonus.balance} — на этот список списать не получится`
+                  ? `Списать ${maxPoints} ${plural(maxPoints, "балл", "балла", "баллов")} ${REFRESH} (−${maxPoints * bonus.rules.point_value} с.)`
+                  : `${POINTS}: ${bonus.balance} — на этот список списать не получится`
               }
               onChange={setUseBonus}
             />
@@ -150,7 +151,7 @@ export function CartView({
         {confirmed && cart.points_redeemed > 0 && (
           <>
             <div className="cart-line">
-              <span>Баллы Hayat · {cart.points_redeemed}</span>
+              <span>{POINTS} · {cart.points_redeemed}</span>
               <span>
                 −<Money value={cart.discount} />
               </span>

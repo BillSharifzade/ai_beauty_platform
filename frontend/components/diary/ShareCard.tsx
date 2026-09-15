@@ -5,10 +5,10 @@ import type { SkinTrend, Streak } from "@/lib/types";
 import { Button, Dialog } from "@/components/ui";
 import { ShareIcon } from "@/components/icons";
 import { plural } from "@/lib/format";
+import { BRAND_CAPS, HASHTAG } from "@/lib/brand";
 
-/** The shop's hashtag and site, as they go on every card. */
-export const HASHTAG = "#HayatBeauty";
-export const SITE = "hbshop.tj";
+/** The hashtag as it goes on every card. */
+export { HASHTAG } from "@/lib/brand";
 
 const AXIS_LABEL: Record<string, string> = {
   hydration: "Увлажнённость",
@@ -28,7 +28,7 @@ const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
  * calendar, the fortnight's comparison — and nothing they did not: no
  * entries, no notes, no profile. A trend's direction is the backend's
  * sentence verbatim («выше, чем в прошлый период»); the card does not say
- * «лучше» either. Always light, always magenta: a post looks the same
+ * «лучше» either. Always light, always the brand colour: a post looks the same
  * whatever theme the phone is in.
  */
 export function ShareCard({ streak, trends }: { streak: Streak | null; trends: SkinTrend[] | null }) {
@@ -91,14 +91,14 @@ function ShareDialog({ streak, trends, onClose }: { streak: Streak; trends: Skin
     if (!url) return;
     const a = document.createElement("a");
     a.href = url;
-    a.download = "hayat-beauty-tracker.png";
+    a.download = "lumi-tracker.png";
     a.click();
     setStatus("Картинка сохранена — осталось выложить");
   };
 
   const share = async () => {
     if (!blob) return;
-    const file = new File([blob], "hayat-beauty-tracker.png", { type: "image/png" });
+    const file = new File([blob], "lumi-tracker.png", { type: "image/png" });
     try {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: caption });
@@ -106,7 +106,7 @@ function ShareDialog({ streak, trends, onClose }: { streak: Streak; trends: Skin
         return;
       }
       if (canShare) {
-        await navigator.share({ text: `${caption} · ${SITE}` });
+        await navigator.share({ text: caption });
         setStatus("Отправлено");
         return;
       }
@@ -118,7 +118,7 @@ function ShareDialog({ streak, trends, onClose }: { streak: Streak; trends: Skin
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${caption} · ${SITE}`);
+      await navigator.clipboard.writeText(caption);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -179,11 +179,11 @@ function draw(c: HTMLCanvasElement, streak: Streak, trends: SkinTrend[]) {
 
   // The light palette, by value: a canvas cannot read a CSS variable, and
   // the card is light in both themes on purpose.
-  const brand = "#f400a1";
+  const brand = "#c8197c";
   const ink = "#0b0b0d";
   const muted = "#5c5c66";
   const faint = "#8c8c96";
-  const soft = "#fde3f3";
+  const soft = "#fbe4ef";
   const grey = "#f2f2f4";
   const display = fontFamily("--font-display", "Inter, system-ui, sans-serif");
   const sans = fontFamily("--font-sans", "Inter, system-ui, sans-serif");
@@ -195,7 +195,7 @@ function draw(c: HTMLCanvasElement, streak: Streak, trends: SkinTrend[]) {
   ctx.fillStyle = brand;
   ctx.font = `600 30px ${display}`;
   ctx.letterSpacing = "6px";
-  ctx.fillText("HAYAT BEAUTY", 80, 112);
+  ctx.fillText(BRAND_CAPS, 80, 112);
   ctx.letterSpacing = "0px";
   ctx.fillStyle = faint;
   ctx.font = `400 28px ${sans}`;
@@ -281,15 +281,38 @@ function draw(c: HTMLCanvasElement, streak: Streak, trends: SkinTrend[]) {
     }
   }
 
-  // Foot: the hashtag, big, and the shop.
+  // Foot: the hashtag, big, and the mark.
   ctx.fillStyle = brand;
   ctx.font = `600 56px ${display}`;
   ctx.fillText(HASHTAG, 80, H - 72);
-  ctx.fillStyle = faint;
-  ctx.font = `400 28px ${sans}`;
-  ctx.textAlign = "right";
-  ctx.fillText(SITE, W - 80, H - 76);
-  ctx.textAlign = "left";
+  drawMark(ctx, W - 80 - 72, H - 72 - 60, 72, brand);
+}
+
+/** The mark, as components/Brand.tsx draws it: the L and the light in its crook. */
+function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, brand: string) {
+  const k = size / 64;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.fillStyle = brand;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 64, 64, 18);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(22, 17);
+  ctx.lineTo(22, 42);
+  ctx.arcTo(22, 47, 27, 47, 5);
+  ctx.lineTo(44, 47);
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(40, 28, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** The page's font, by CSS variable, with a fallback the canvas can always use. */

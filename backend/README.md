@@ -809,7 +809,7 @@ confidence, source_hash, model, profiled_at
 
 **Повторы в каталоге.** `good_id` магазина ничего не группирует, поэтому один
 крем в трёх объёмах — три товара с одним названием и тремя ценами. Загрузчик
-(`hbshop.Catalogue`) дописывает объём к повторяющемуся названию так же, как
+(`shopfeed.Catalogue`) дописывает объём к повторяющемуся названию так же, как
 оттенок к тональному: «NIVEA creme крем универсальный, 250 мл». Повторы без
 объёма — перевыставленный товар с другой ценой — схлопываются до одной строки
 в каждом списке кандидатов (`oneOfEachName` в service/cart.go): в наличии
@@ -1005,8 +1005,8 @@ curl -s -X POST localhost:8510/setup/enrich -H "Authorization: Bearer $TOKEN" | 
 ### Карточки товаров
 
 ```bash
-go run ./cmd/profile -source hayat:hb-online -face       # уход за лицом в наличии, ≈150 вызовов
-go run ./cmd/profile -source hayat:hb-online             # всё в наличии в магазине
+go run ./cmd/profile -source lumi:online -face       # уход за лицом в наличии, ≈150 вызовов
+go run ./cmd/profile -source lumi:online             # всё в наличии в магазине
 go run ./cmd/profile -all                                # весь каталог сети, ≈1100 вызовов
 go run ./cmd/profile -reconcile                          # перепроверить правила без модели
 go run ./cmd/profile -verify                             # узкий вопрос модели про спорные карточки
@@ -1170,7 +1170,7 @@ default`). Клиент видит это как баннер в чате и т�
 окно ±7 дней) и как push (`push/lifecycle.go` в воркере). Ответ
 `POST /me/lifecycle/{id}/answer {answer: ended|still|never}`: `ended` кладёт товар
 в корзину новой сессии «Закончилось» и подтягивает личный темп; `never` глушит
-пару навсегда. Ручной прогон: `go run ./cmd/lifecycle -tenant hayat`.
+пару навсегда. Ручной прогон: `go run ./cmd/lifecycle -tenant lumi`.
 
 ### Память о клиенте (`service/client.go`)
 
@@ -1197,7 +1197,7 @@ default`). Клиент видит это как баннер в чате и т�
 `autopilot_policies.slow_mode`: `off | shadow | active`; `shadow` пишет строки
 `markdowns` с `reason='slow'`, но цену не трогает. Отчёт —
 `GET /analytics/markdowns/slow`, переключатель — `POST …/slow/mode`; вручную:
-`go run ./cmd/markdown -tenant hayat -slow -slow-mode shadow`.
+`go run ./cmd/markdown -tenant lumi -slow -slow-mode shadow`.
 
 ### Гайды и файлы (`service/guides.go`)
 

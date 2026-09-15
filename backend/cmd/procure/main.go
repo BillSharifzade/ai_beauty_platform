@@ -1,6 +1,6 @@
 // Command procure runs the supply agent once and prints what it decided.
 //
-//	go run ./cmd/procure -tenant hayat
+//	go run ./cmd/procure -tenant lumi
 //
 // In production this is a tick of the worker. Run by hand it is the shadow
 // period made legible: every order the agent would have sent, every limit it
@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
 	"beauty-ai/internal/procure"
@@ -30,7 +31,7 @@ func main() {
 
 func run() int {
 	var (
-		tenantCode = flag.String("tenant", "hayat", "tenant code")
+		tenantCode = flag.String("tenant", brand.Tenant, "tenant code")
 		verbose    = flag.Bool("v", false, "print every line and every supplier considered")
 		holds      = flag.Int("holds", 12, "how many held decisions to list")
 	)

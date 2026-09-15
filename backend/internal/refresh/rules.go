@@ -1,4 +1,4 @@
-// Package refresh is Hayat Refresh: the shop takes empty containers back for
+// Package refresh is the take-back programme: the shop takes empty containers back for
 // recycling and gives bonuses for them.
 //
 // The programme has two ends. The buyer's end is in the tracker: declare
@@ -18,6 +18,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"beauty-ai/internal/brand"
 )
 
 // Material is one kind of container the programme takes back, and what it
@@ -191,6 +193,6 @@ func Describe() string {
 	}
 	s += fmt.Sprintf(" Баллы — один счёт: их же начисляют за покупки в чате (%.0f%% оплаченной суммы). 1 балл = %.0f сомони; списать можно при подтверждении списка, не больше %.0f%% его суммы.",
 		PurchaseAccrualShare*100, PointValue, MaxRedeemShare*100)
-	s += " Заявку на сдачу тары оформляют на странице «Бьюти-трекер» в разделе Hayat Refresh: получают код, показывают его на кассе, после приёмки баллы начисляются."
+	s += " Заявку на сдачу тары оформляют на странице «Бьюти-трекер» в разделе " + brand.Refresh + ": получают код, показывают его на кассе, после приёмки баллы начисляются."
 	return s
 }

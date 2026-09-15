@@ -21,7 +21,7 @@ import { num, plural, shortDate } from "@/lib/format";
 import GlassSurface from "@/components/ui/GlassSurface";
 
 /**
- * Hayat Refresh, from the buyer's side.
+ * The take-back programme, from the buyer's side.
  *
  * Empty containers go back to the shop; bonuses come back to the buyer. The
  * section is four things in the order they are used: the balance, a form to
@@ -430,7 +430,7 @@ function CodeDialog({
         {png ? <img src={png} alt={`QR-код ${ret.code}`} /> : <Skeleton width={240} height={240} />}
         <strong className="refresh-code-text">{ret.code}</strong>
         <p className="muted text-sm">
-          Покажите код на кассе любого магазина Hayat Beauty вместе с пакетом. После приёмки на счёт придут{" "}
+          Покажите код на кассе любого магазина сети вместе с пакетом. После приёмки на счёт придут{" "}
           {ret.points_expected} {plural(ret.points_expected, "балл", "балла", "баллов")} — или столько, сколько
           насчитает кассир, если что-то не примут.
         </p>

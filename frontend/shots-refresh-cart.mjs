@@ -1,4 +1,4 @@
-/* The basket side of Hayat Refresh: the toggle on a draft, the receipt after
+/* The basket side of Lumi Refresh: the toggle on a draft, the receipt after
  * confirming with points, and the tracker's tiles after the grid fix. Signs in
  * as the admin, whose newest chat holds a draft basket. */
 import { chromium } from "playwright";

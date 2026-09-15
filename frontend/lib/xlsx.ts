@@ -8,13 +8,14 @@
  *
  * Every workbook has the same shape. A «Сводка» sheet first: what the report
  * is, when it was made, what it was filtered by, the headline figures, and a
- * contents list. Then the data sheets — a title, a magenta header row, typed
+ * contents list. Then the data sheets — a title, a brand-coloured header row, typed
  * columns (money, counts, percentages and dates formatted as such rather
  * than as text), a frozen header with a filter, and a totals row where one
  * makes sense. A spreadsheet is the one place this product reaches that is
  * not its own screen, and it should look like it came from the same hands.
  */
 
+import { BRAND, BRAND_CAPS } from "@/lib/brand";
 export type ColumnFormat = "text" | "int" | "money" | "pct" | "date" | "datetime" | "bool";
 
 export interface Column {
@@ -53,7 +54,7 @@ export interface WorkbookMeta {
   notes?: string[];
 }
 
-const BRAND = "F400A1";
+const BRAND_COLOUR = "C8197C";
 const INK = "0B0B0D";
 const MUTED = "5C5C66";
 const FAINT = "8C8C96";
@@ -74,7 +75,7 @@ export async function exportXlsx(filename: string, sheets: Sheet[], meta?: Workb
   const mod = await import("exceljs");
   const ExcelJS = (mod as unknown as { default?: typeof mod }).default ?? mod;
   const book = new ExcelJS.Workbook();
-  book.creator = "Hayat Beauty";
+  book.creator = BRAND;
   book.created = new Date();
 
   const used = new Set<string>();
@@ -117,8 +118,8 @@ function writeSummary(ws: Worksheet, meta: WorkbookMeta, sheets: Sheet[], names:
 
   let r = 1;
   const brand = ws.getCell(r, 1);
-  brand.value = "HAYAT BEAUTY";
-  brand.font = { name: "Arial", size: 9, bold: true, color: { argb: BRAND } };
+  brand.value = BRAND_CAPS;
+  brand.font = { name: "Arial", size: 9, bold: true, color: { argb: BRAND_COLOUR } };
   r += 1;
 
   const title = ws.getCell(r, 1);
@@ -209,9 +210,9 @@ function writeSheet(ws: Worksheet, sheet: Sheet) {
     const cell = headerRow.getCell(i + 1);
     cell.value = c.header ?? c.key;
     cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND_COLOUR } };
     cell.alignment = { vertical: "middle", horizontal: isNumeric(c.format) ? "right" : "left", wrapText: true };
-    cell.border = { bottom: { style: "thin", color: { argb: BRAND } } };
+    cell.border = { bottom: { style: "thin", color: { argb: BRAND_COLOUR } } };
   });
   headerRow.height = 22;
 
@@ -246,7 +247,7 @@ function writeSheet(ws: Worksheet, sheet: Sheet) {
       }
       cell.font = { name: "Arial", size: 10, bold: true, color: { argb: INK } };
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SOFT } };
-      cell.border = { top: { style: "thin", color: { argb: BRAND } } };
+      cell.border = { top: { style: "thin", color: { argb: BRAND_COLOUR } } };
     });
   }
 
@@ -309,7 +310,7 @@ function label(cell: Cell, text: string) {
 
 function caption(cell: Cell, text: string) {
   cell.value = text.toUpperCase();
-  cell.font = { name: "Arial", size: 9, bold: true, color: { argb: BRAND } };
+  cell.font = { name: "Arial", size: 9, bold: true, color: { argb: BRAND_COLOUR } };
 }
 
 /* ---- Columns ------------------------------------------------------------------ */

@@ -32,7 +32,7 @@ export default function BrandPage() {
             <thead>
               <tr>
                 <th>Товар</th>
-                {data.shops.map((s) => <th key={s} className="num">{s.replace(/^hb-/, "")}</th>)}
+                {data.shops.map((s) => <th key={s} className="num">{s}</th>)}
                 <th className="num">Цена</th>
                 <th>История</th>
               </tr>

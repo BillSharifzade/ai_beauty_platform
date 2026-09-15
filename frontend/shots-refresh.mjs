@@ -1,4 +1,4 @@
-/* Screenshots of Hayat Refresh: the tracker section, declaring a bag and the
+/* Screenshots of Lumi Refresh: the tracker section, declaring a bag and the
  * code dialog, then the counter's page with the decision dialog, and the
  * figures after accepting. Signs in as the superadmin, who is also a buyer. */
 import { chromium } from "playwright";

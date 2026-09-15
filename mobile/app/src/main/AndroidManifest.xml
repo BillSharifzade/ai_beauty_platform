@@ -17,7 +17,7 @@
         android:label="@string/app_name"
         android:supportsRtl="false"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.Hayat">
+        android:theme="@style/Theme.Lumi">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -32,12 +32,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="hayat" android:host="app" />
+                <data android:scheme="lumi" android:host="app" />
             </intent-filter>
         </activity>
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="tj.hayat.beauty.files"
+            android:authorities="app.lumi.files"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />

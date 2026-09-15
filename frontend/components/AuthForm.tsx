@@ -13,10 +13,10 @@ import GlassSurface from "@/components/ui/GlassSurface";
 /*
  * The sign-in page.
  *
- * Nothing is borrowed for the backdrop: the one image is the shop's own
- * monogram ring, drawn at the size of the viewport in the flat brand pink
- * and turning slowly behind the glass, so the glass has a crisp edge to bend.
- * In the dark theme it is the lit sign above the door.
+ * Nothing is borrowed for the backdrop: the one image is the mark itself —
+ * the L and its light — drawn at the size of the viewport in the flat brand
+ * colour and drifting slowly behind the glass, so the glass has a crisp
+ * edge to bend. In the dark theme it is the lit sign above the door.
  *
  * Every account is a Tajik number (the store's whole book is +992), so the
  * country code is a fixed chip and the person types the nine digits after it.
@@ -126,24 +126,22 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (user: User) => void }) {
           </h1>
           <p className="auth-lead">
             Ассистент подберёт уход и макияж из того, что сейчас стоит на полках
-            Hayat Beauty.
+            магазина.
           </p>
         </div>
 
         <div className="auth-panel">
-          {/* The mark's ring — three arcs, the same dash as the 28px mark. */}
+          {/* The mark's glyph — the same L and dot as the 28px mark, outlined. */}
           <svg className="auth-ring" viewBox="0 0 64 64" aria-hidden="true">
-            <circle
-              cx="32"
-              cy="32"
-              r="24.5"
+            <path
+              d="M22 17v25a5 5 0 0 0 5 5h17"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
               strokeLinecap="round"
-              strokeDasharray="40 11.3"
-              transform="rotate(-100 32 32)"
+              strokeLinejoin="round"
             />
+            <circle cx="40" cy="28" r="5.5" fill="currentColor" />
           </svg>
 
           <GlassSurface

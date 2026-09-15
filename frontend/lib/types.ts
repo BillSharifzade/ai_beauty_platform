@@ -221,7 +221,7 @@ export interface Cart {
   total: string;
   item_count: number;
   confirmed_at?: string;
-  /** Hayat Refresh points spent on this basket, what they took off, what is left. */
+  /** Refresh points spent on this basket, what they took off, what is left. */
   points_redeemed: number;
   discount: string;
   to_pay: string;
@@ -1149,7 +1149,7 @@ export interface Routine {
   notices?: string[];
 }
 
-/* ---- Hayat Refresh -------------------------------------------------------
+/* ---- Refresh (the take-back programme) -------------------------------------------------------
    Mirrors internal/refresh. Empty containers back to the shop, bonuses back
    to the buyer; the balance is the ledger's sum and nothing else. */
 

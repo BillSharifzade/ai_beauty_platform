@@ -1,7 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- Hayat Refresh: empty containers back to the shop, bonuses back to the buyer.
+-- Refresh: empty containers back to the shop, bonuses back to the buyer.
 --
 -- Three tables. refresh_returns is one visit to the till with a bag of jars:
 -- declared in the app under a code, decided by a person at the counter.

@@ -47,7 +47,7 @@ func NewSenderFromEnv() *Sender {
 		subject: strings.TrimSpace(os.Getenv("VAPID_SUBJECT")),
 	}
 	if s.subject == "" {
-		s.subject = "mailto:hello@hbshop.tj"
+		s.subject = "mailto:admin@localhost"
 	}
 	return s
 }

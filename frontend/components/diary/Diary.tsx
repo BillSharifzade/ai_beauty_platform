@@ -45,6 +45,7 @@ import { FamilyPanel } from "./Family";
 import { ChallengesPanel, CorrelationsPanel, CostPanel, GlossaryPanel, TimelinePanel } from "./Insights";
 import { ExportButton } from "@/components/ExportButton";
 import { reportVitals } from "@/lib/vitals";
+import { BRAND, REFRESH } from "@/lib/brand";
 
 /**
  * The beauty tracker: four screens under one bar.
@@ -393,7 +394,7 @@ export function Diary({ user }: { user: User }) {
                 </Explain>
                 <CompatChecker />
               </Section>
-              <Section title="Hayat Refresh · пустые баночки" side="тара на переработку, бонусы на счёт">
+              <Section title={`${REFRESH} · пустые баночки`} side="тара на переработку, бонусы на счёт">
                 <Refresh />
               </Section>
               <Section title="Сроки всех средств" side="когда закончится и до какого срока хранится">
@@ -461,7 +462,7 @@ export function Diary({ user }: { user: User }) {
                     </Button>
                   </div>
                   <p className="tr-about muted text-xs">
-                    Бьюти-трекер Hayat Beauty: уход по шагам, дневник кожи без диагнозов, напоминания и пустые баночки на переработку.
+                    Бьюти-трекер {BRAND}: уход по шагам, дневник кожи без диагнозов, напоминания и пустые баночки на переработку.
                   </p>
                 </aside>
               </div>
@@ -503,7 +504,7 @@ function defaultTime(): RoutineTime {
 /** The place the person allowed us to read the weather for, if any. */
 function storedLocation(): { lat: number; lon: number } | null {
   try {
-    const raw = localStorage.getItem("hb-loc");
+    const raw = localStorage.getItem("lumi-loc");
     if (!raw) return null;
     const v = JSON.parse(raw) as { lat: number; lon: number };
     return Number.isFinite(v.lat) && Number.isFinite(v.lon) ? v : null;

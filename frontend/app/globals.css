@@ -1,11 +1,11 @@
 /*
  * Design tokens.
  *
- * Direction: Hayat Beauty's own colour, used the way a serious brand uses it —
- * flat, once per screen, on the thing that matters. The shop's magenta
- * (#F400A1) carries every primary action, the mark, the active item, the fill
- * of a meter. Everything else is neutral: near-black ink, true greys, white.
- * No gradients anywhere; no second hue competing with the pink.
+ * Direction: one colour, used the way a serious brand uses it — flat, once
+ * per screen, on the thing that matters. The berry (#C8197C) carries every
+ * primary action, the mark, the active item, the fill of a meter. Everything
+ * else is neutral: near-black ink, true greys, white. No gradients anywhere;
+ * no second hue competing with the brand.
  *
  * Everything a component needs comes from here. A raw hex, a magic padding or
  * a one-off duration in a component is a bug: it is how an interface drifts
@@ -33,11 +33,11 @@
    * is the single knob applied on top (see the end of this file). */
   --glass-filter: blur(24px) saturate(1.7);
 
-  /* The faint wash behind everything: two soft pools of the brand pink at
+  /* The faint wash behind everything: two soft pools of the brand colour at
    * the corners, a few percent strong. Glass has to have something to blur,
    * and a perfectly flat page gives it nothing. */
-  --wash: rgba(244, 0, 161, 0.055);
-  --wash-2: rgba(244, 0, 161, 0.03);
+  --wash: rgba(200, 25, 124, 0.055);
+  --wash-2: rgba(200, 25, 124, 0.03);
 
   /* ---- Surface and text ------------------------------------------------- */
   --bg: #f7f7f8;
@@ -45,7 +45,7 @@
   --surface: #ffffff;
   --surface-2: #f2f2f4;
   --surface-3: #e8e8ec;
-  --surface-user: #fdeef8;
+  --surface-user: #fbedf4;
 
   --text: #0b0b0d;
   --text-muted: #5c5c66;
@@ -54,25 +54,26 @@
   --border: #e6e6ea;
   --border-strong: #d2d2d9;
 
-  /* The brand pink, flat. White text on it is fine at button size; for small
-   * link text the accent below is the same pink darkened until it passes. */
-  --brand: #f400a1;
-  --brand-hover: #dc0091;
+  /* The brand berry, flat. White text on it passes at any size; the accent
+   * below is the same berry darkened a step, for small link text on light
+   * surfaces. */
+  --brand: #c8197c;
+  --brand-hover: #b3156f;
   --brand-text: #ffffff;
 
-  --accent: #d1008a;
-  --accent-hover: #b8007a;
-  --accent-soft: rgba(244, 0, 161, 0.08);
+  --accent: #a8126a;
+  --accent-hover: #93105c;
+  --accent-soft: rgba(200, 25, 124, 0.08);
   --accent-text: #ffffff;
 
-  /* Older names, kept so nothing breaks; all resolve to the one pink. */
-  --magenta: #f400a1;
-  --magenta-soft: rgba(244, 0, 161, 0.1);
-  --violet: #d1008a;
-  --lilac: #ff79cf;
-  --lilac-soft: rgba(244, 0, 161, 0.12);
-  --beam: #f400a1;
-  --beam-soft: rgba(244, 0, 161, 0.1);
+  /* Older names, kept so nothing breaks; all resolve to the one berry. */
+  --magenta: #c8197c;
+  --magenta-soft: rgba(200, 25, 124, 0.1);
+  --violet: #a8126a;
+  --lilac: #e88bc0;
+  --lilac-soft: rgba(200, 25, 124, 0.12);
+  --beam: #c8197c;
+  --beam-soft: rgba(200, 25, 124, 0.1);
   --chrome: linear-gradient(135deg, #fafafc 0%, #d4d5dd 38%, #ffffff 55%, #bfc0cb 100%);
 
   --ok: #0f8a5f;
@@ -82,11 +83,11 @@
   --warn: #c2660a;
   --warn-soft: rgba(194, 102, 10, 0.1);
 
-  /* Chart series: the pink first, then ink and greys. A chart with five hues
+  /* Chart series: the berry first, then ink and greys. A chart with five hues
    * is a chart nobody can read the legend of. */
-  --chart-1: #f400a1;
+  --chart-1: #c8197c;
   --chart-2: #0b0b0d;
-  --chart-3: #ff8ad4;
+  --chart-3: #e88bc0;
   --chart-4: #8c8c96;
   --chart-5: #d2d2d9;
   --chart-grid: #ececf0;
@@ -138,7 +139,7 @@
   --shadow-sm: 0 1px 2px rgba(11, 11, 13, 0.05), 0 4px 12px rgba(11, 11, 13, 0.05);
   --shadow-md: 0 2px 4px rgba(11, 11, 13, 0.04), 0 12px 32px rgba(11, 11, 13, 0.08);
   --shadow-lg: 0 4px 8px rgba(11, 11, 13, 0.05), 0 28px 64px rgba(11, 11, 13, 0.12);
-  --glow: 0 10px 30px rgba(244, 0, 161, 0.2);
+  --glow: 0 10px 30px rgba(200, 25, 124, 0.2);
 
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --fast: 0.16s;
@@ -164,22 +165,22 @@
     --border: #252529;
     --border-strong: #37373f;
 
-    --brand: #f400a1;
-    --brand-hover: #ff2bb2;
+    --brand: #e0338f;
+    --brand-hover: #ea4a9f;
     --brand-text: #ffffff;
 
-    --accent: #ff5ec4;
-    --accent-hover: #ff7fd0;
-    --accent-soft: rgba(255, 94, 196, 0.16);
+    --accent: #f26bb5;
+    --accent-hover: #f58ac5;
+    --accent-soft: rgba(242, 107, 181, 0.16);
     --accent-text: #14090f;
 
-    --magenta: #ff3db8;
-    --magenta-soft: rgba(255, 61, 184, 0.16);
-    --violet: #ff5ec4;
-    --lilac: #ff9ad9;
-    --lilac-soft: rgba(255, 94, 196, 0.18);
-    --beam: #f400a1;
-    --beam-soft: rgba(244, 0, 161, 0.22);
+    --magenta: #e8479d;
+    --magenta-soft: rgba(232, 71, 157, 0.16);
+    --violet: #f26bb5;
+    --lilac: #f5a3cf;
+    --lilac-soft: rgba(242, 107, 181, 0.18);
+    --beam: #e0338f;
+    --beam-soft: rgba(224, 51, 143, 0.22);
     --chrome: linear-gradient(135deg, #e6e6ec 0%, #9a9ba6 38%, #f2f2f6 55%, #85869a 100%);
 
     --ok: #34d399;
@@ -189,9 +190,9 @@
     --warn: #fbbf24;
     --warn-soft: rgba(251, 191, 36, 0.14);
 
-    --chart-1: #ff3db8;
+    --chart-1: #e8479d;
     --chart-2: #f4f4f6;
-    --chart-3: #ff9ad9;
+    --chart-3: #f5a3cf;
     --chart-4: #86868f;
     --chart-5: #37373f;
     --chart-grid: #222227;
@@ -200,15 +201,15 @@
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.45), 0 28px 64px rgba(0, 0, 0, 0.55);
-    --glow: 0 10px 30px rgba(244, 0, 161, 0.3);
+    --glow: 0 10px 30px rgba(224, 51, 143, 0.3);
 
     --glass-bg: rgba(22, 22, 26, 0.68);
     --glass-bg-strong: rgba(22, 22, 26, 0.84);
     --glass-line: rgba(255, 255, 255, 0.09);
     --glass-edge: rgba(255, 255, 255, 0.08);
     --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
-    --wash: rgba(244, 0, 161, 0.1);
-    --wash-2: rgba(244, 0, 161, 0.05);
+    --wash: rgba(224, 51, 143, 0.1);
+    --wash-2: rgba(224, 51, 143, 0.05);
   }
 }
 
@@ -229,20 +230,20 @@
   --text-faint: #86868f;
   --border: #252529;
   --border-strong: #37373f;
-  --brand: #f400a1;
-  --brand-hover: #ff2bb2;
+  --brand: #e0338f;
+  --brand-hover: #ea4a9f;
   --brand-text: #ffffff;
-  --accent: #ff5ec4;
-  --accent-hover: #ff7fd0;
-  --accent-soft: rgba(255, 94, 196, 0.16);
+  --accent: #f26bb5;
+  --accent-hover: #f58ac5;
+  --accent-soft: rgba(242, 107, 181, 0.16);
   --accent-text: #14090f;
-  --magenta: #ff3db8;
-  --magenta-soft: rgba(255, 61, 184, 0.16);
-  --violet: #ff5ec4;
-  --lilac: #ff9ad9;
-  --lilac-soft: rgba(255, 94, 196, 0.18);
-  --beam: #f400a1;
-  --beam-soft: rgba(244, 0, 161, 0.22);
+  --magenta: #e8479d;
+  --magenta-soft: rgba(232, 71, 157, 0.16);
+  --violet: #f26bb5;
+  --lilac: #f5a3cf;
+  --lilac-soft: rgba(242, 107, 181, 0.18);
+  --beam: #e0338f;
+  --beam-soft: rgba(224, 51, 143, 0.22);
   --chrome: linear-gradient(135deg, #e6e6ec 0%, #9a9ba6 38%, #f2f2f6 55%, #85869a 100%);
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.14);
@@ -250,9 +251,9 @@
   --danger-soft: rgba(248, 113, 113, 0.14);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.14);
-  --chart-1: #ff3db8;
+  --chart-1: #e8479d;
   --chart-2: #f4f4f6;
-  --chart-3: #ff9ad9;
+  --chart-3: #f5a3cf;
   --chart-4: #86868f;
   --chart-5: #37373f;
   --chart-grid: #222227;
@@ -260,15 +261,15 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.45), 0 28px 64px rgba(0, 0, 0, 0.55);
-  --glow: 0 10px 30px rgba(244, 0, 161, 0.3);
+  --glow: 0 10px 30px rgba(224, 51, 143, 0.3);
 
   --glass-bg: rgba(22, 22, 26, 0.68);
   --glass-bg-strong: rgba(22, 22, 26, 0.84);
   --glass-line: rgba(255, 255, 255, 0.09);
   --glass-edge: rgba(255, 255, 255, 0.08);
   --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
-  --wash: rgba(244, 0, 161, 0.1);
-  --wash-2: rgba(244, 0, 161, 0.05);
+  --wash: rgba(224, 51, 143, 0.1);
+  --wash-2: rgba(224, 51, 143, 0.05);
 }
 
 /* Glass falls back to a solid surface where it cannot be drawn, or where the
@@ -446,7 +447,7 @@ a {
 }
 
 ::selection {
-  background: rgba(244, 0, 161, 0.22);
+  background: rgba(200, 25, 124, 0.22);
   color: var(--text);
 }
 

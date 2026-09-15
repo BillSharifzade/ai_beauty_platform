@@ -7,7 +7,7 @@ import (
 
 // Words a buyer uses for a kind the shop files under another word.
 //
-// A shop's vocabulary is its own. Hayat Beauty files a hundred and sixty
+// A shop's vocabulary is its own. The retailer files a hundred and sixty
 // bottles under «парфюм» and two under «духи», and a buyer who asks for духи —
 // the ordinary word — was answered off those two: "свежих духов сейчас не
 // вижу" over a shelf holding sixty-three fresh ones. No stemmer bridges

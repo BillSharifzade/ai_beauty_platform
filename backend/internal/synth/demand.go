@@ -5,6 +5,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"time"
+
+	product "beauty-ai/internal/brand"
 )
 
 // Shop is one physical store in the chain.
@@ -28,11 +30,11 @@ type Shop struct {
 }
 
 var DefaultShops = []Shop{
-	{Code: "hb-center", Name: "Hayat Beauty — Центр", Scale: 1.00, GiftingBias: 1.35},
-	{Code: "hb-mall", Name: "Hayat Beauty — ТЦ Пойтахт", Scale: 0.85, GiftingBias: 1.55},
-	{Code: "hb-sever", Name: "Hayat Beauty — Северный", Scale: 0.62, GiftingBias: 0.80},
-	{Code: "hb-khujand", Name: "Hayat Beauty — Худжанд", Scale: 0.70, GiftingBias: 1.00},
-	{Code: "hb-online", Name: "Hayat Beauty — Онлайн", Scale: 0.55, GiftingBias: 1.10},
+	{Code: "center", Name: "Центр", Scale: 1.00, GiftingBias: 1.35},
+	{Code: "mall", Name: "ТЦ Пойтахт", Scale: 0.85, GiftingBias: 1.55},
+	{Code: "sever", Name: "Северный", Scale: 0.62, GiftingBias: 0.80},
+	{Code: "khujand", Name: "Худжанд", Scale: 0.70, GiftingBias: 1.00},
+	{Code: product.Online, Name: "Онлайн", Scale: 0.55, GiftingBias: 1.10},
 }
 
 // Sale is one unit-line of demand that was actually met.

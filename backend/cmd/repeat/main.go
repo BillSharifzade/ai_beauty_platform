@@ -1,8 +1,8 @@
 // Command repeat estimates when each shopper will need each product again, or
 // scores that estimate against purchases it was not shown.
 //
-//	go run ./cmd/repeat -tenant hayat              # compute and store
-//	go run ./cmd/repeat -tenant hayat -backtest    # score, store nothing
+//	go run ./cmd/repeat -tenant lumi               # compute and store
+//	go run ./cmd/repeat -tenant lumi -backtest     # score, store nothing
 //
 // The backtest is the part that matters. This estimate does not sit in a
 // report waiting to be read: the assistant opens a conversation with it and
@@ -19,6 +19,7 @@ import (
 	"os"
 	"time"
 
+	"beauty-ai/internal/brand"
 	"beauty-ai/internal/config"
 	"beauty-ai/internal/db"
 	"beauty-ai/internal/repeat"
@@ -30,7 +31,7 @@ func main() {
 
 func run() int {
 	var (
-		tenantCode = flag.String("tenant", "hayat", "tenant code")
+		tenantCode = flag.String("tenant", brand.Tenant, "tenant code")
 		history    = flag.Int("history", 540, "days of purchase history to read")
 		backtest   = flag.Bool("backtest", false, "score against held-out purchases instead of storing")
 		tolerance  = flag.Float64("tolerance", 0.25, "hit window, as a fraction of the median interval")
